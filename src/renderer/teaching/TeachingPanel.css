@@ -1,0 +1,450 @@
+/**
+ * TeachingPanel.css（V1.2 教学场景 UI 样式）
+ * 纪律：全部引用 styles.css 的 token，禁止硬编码色值/字号/圆角/阴影/时长。
+ * 面板尺寸按实况窗 420×640 设计：固定覆盖在消息区之上、输入坞之下。
+ */
+.tp-root {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 44px; /* 标题栏高度 */
+  bottom: 96px; /* 输入坞高度 */
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-top: 1px solid var(--hairline);
+  box-shadow: var(--shadow-menu);
+}
+
+.tp-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--gap, 8px);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tp-title {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.tp-tabs {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tp-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  padding: 4px 8px;
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tp-tab:hover { color: var(--text-1); }
+.tp-tab-on { background: var(--accent-wash); color: var(--accent-2); font-weight: 600; }
+
+.tp-x {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--r-chip);
+  line-height: 0;
+}
+.tp-x:hover { background: var(--surface-3); color: var(--text-1); }
+
+.tp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tp-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.tp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tp-input,
+.tp-textarea {
+  font-family: inherit;
+  font-size: var(--fs-4);
+  color: var(--text-1);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-chip);
+  padding: 6px 8px;
+  outline: none;
+}
+.tp-input { flex: 1; min-width: 0; }
+.tp-input:focus,
+.tp-textarea:focus { border-color: var(--accent); }
+
+.tp-textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.tp-select { flex: none; width: auto; }
+
+.tp-btn {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-3);
+  padding: 6px 10px;
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tp-btn:hover { background: var(--surface-3); }
+.tp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.tp-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tp-btn-primary:hover { background: var(--accent-2); }
+.tp-btn-ghost { background: transparent; }
+
+.tp-mini {
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-3);
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1.4;
+  border-radius: 4px;
+}
+.tp-mini:hover { color: var(--danger); background: var(--surface-3); }
+
+.tp-note {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  margin: 0;
+}
+
+.tp-empty {
+  font-size: var(--fs-3);
+  color: var(--text-3);
+  margin: 0;
+  padding: 8px 0;
+}
+
+.tp-error {
+  font-size: var(--fs-3);
+  color: var(--danger);
+  margin: 0;
+}
+
+.tp-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* —— 大屏：聚类 —— */
+.tp-clusters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tp-cluster {
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  border-radius: var(--r-chip);
+  padding: 6px 8px;
+}
+.tp-cluster-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tp-cluster-count {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-ball);
+  background: var(--accent);
+  color: #fff;
+  font-size: var(--fs-3);
+  font-weight: 700;
+  text-align: center;
+  line-height: 20px;
+}
+.tp-cluster-label {
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.tp-cluster-rep {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.tp-details { font-size: var(--fs-3); }
+.tp-details summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  padding: 2px 0;
+}
+.tp-qlist, .tp-cardlist, .tp-heatlist, .tp-signals {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tp-q, .tp-card, .tp-heat, .tp-signal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tp-q-text, .tp-heat-label, .tp-signal-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-3);
+  color: var(--text-1);
+}
+.tp-signal {
+  border: 1px solid var(--accent);
+  background: var(--accent-wash);
+  border-radius: var(--r-chip);
+  padding: 6px 8px;
+}
+
+/* —— 来源角标（纪要每行的「提纲 / 板书 / 提问」） —— */
+.tp-src {
+  flex: none;
+  font-size: var(--fs-2);
+  padding: 1px 6px;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--hairline);
+  color: var(--text-2);
+}
+
+/* —— 课堂纪要：时间轴 —— */
+.tp-min-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tp-min-count {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+.tp-min-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 复制成功的就地提示：2 秒后自行消失，不弹窗打断上课 */
+.tp-min-copied {
+  font-size: var(--fs-2);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+.tp-min-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 2px;
+  display: flex;
+  flex-direction: column;
+}
+.tp-min-item {
+  position: relative;
+  /* 左侧竖线就是时间轴：靠每条自己的 border-left 连起来，最后一条置透明收尾 */
+  border-left: 1px solid var(--hairline-strong);
+  margin-left: 4px;
+  padding: 0 0 10px 14px;
+}
+.tp-min-item:last-child {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+.tp-min-item::before {
+  content: '';
+  position: absolute;
+  left: -4px; /* 圆点压回竖线上 */
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-ball);
+  background: var(--accent);
+}
+.tp-min-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  border-radius: var(--r-chip);
+  padding: 6px 8px;
+}
+.tp-min-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tp-min-time {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.tp-min-subject {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.tp-min-summary {
+  margin: 0;
+  font-size: var(--fs-3);
+  color: var(--text-1);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* —— 讲解卡片 —— */
+.tp-card-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--r-chip);
+}
+.tp-card-btn:hover { background: var(--surface-2); }
+.tp-card-on .tp-card-btn { background: var(--accent-wash); }
+.tp-card-title { font-size: var(--fs-3); color: var(--text-1); }
+.tp-card-meta { font-size: var(--fs-2); color: var(--text-3); }
+
+.tp-cardview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 8px;
+}
+.tp-step { display: flex; gap: 6px; align-items: flex-start; }
+.tp-step-kind {
+  flex: none;
+  font-size: var(--fs-2);
+  padding: 1px 6px;
+  border-radius: var(--r-chip);
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.tp-k-question { background: var(--accent-wash); color: var(--accent-2); }
+.tp-k-conclusion { background: var(--ok); color: #fff; }
+.tp-step-text { font-size: var(--fs-3); color: var(--text-1); }
+
+/* —— 板书导图 —— */
+.tp-outline {
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  border-radius: var(--r-chip);
+  padding: 8px;
+}
+.tp-out { list-style: none; margin: 0; padding: 0; }
+.tp-out-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+}
+.tp-out-text { font-size: var(--fs-3); color: var(--text-1); }
+.tp-out-kws {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  border-left: 2px solid var(--accent);
+  padding-left: 6px;
+}
+.tp-out .tp-out { margin-left: 8px; border-left: 1px dashed var(--hairline-strong); padding-left: 8px; }
+
+/* —— 投屏态 —— */
+.tp-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--page-bg);
+  padding: 14px;
+  gap: 10px;
+}
+.tp-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tp-stage-badge {
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--accent-2);
+  background: var(--accent-wash);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-chip);
+  padding: 2px 8px;
+}
+.tp-stage-body { flex: 1; min-height: 0; overflow-y: auto; }
+.tp-stage-title { font-size: var(--fs-7); font-weight: 700; color: var(--text-1); margin: 0 0 8px; }
+.tp-stage-list { list-style: none; margin: 0; padding: 0; }
+.tp-stage-list li { font-size: var(--fs-5); color: var(--text-1); padding: 3px 0; }
+.tp-stage-note { font-size: var(--fs-2); color: var(--text-3); margin: 0; }
+
+/* —— 热度信号条（面板关闭时浮在输入坞上方） —— */
+.tp-heat-toast {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 100px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--accent-wash);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-chip);
+  padding: 6px 8px;
+}
+.tp-heat-toast-text { flex: 1; font-size: var(--fs-3); color: var(--text-1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-root,
+  .tp-heat-toast {
+    animation: none !important;
+  }
+}

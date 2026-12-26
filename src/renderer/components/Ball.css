@@ -1,0 +1,812 @@
+/**
+ * Ball.css（T04 个性化 v1.1.1）：
+ * 造型（data-ball: halo / porcelain / squircle）与呼吸（data-ball-breathe: on）样式。
+ *
+ * 设计约束：
+ * - 仅叠加在 styles.css 的 .aibar-ball 基础渐变之上，不替换、不删除既有类/规则。
+ * - data-ball 与 data-ball-breathe 由 settings-store 写入 document.documentElement，
+ *   故选择器以 [data-ball=...] / [data-ball-breathe=...] 作用在后代 .aibar-ball-core
+ *   （即 .aibar-ball，已在 Ball.tsx 追加 aibar-ball-core 类）上。
+ * - 呼吸动画使用独立的 keyframes 名 aibarBreathe，避免与 styles.css 既有
+ *   .aibar-ball-busy 的 aibar-breathe（2s）冲突。
+ */
+
+/* 呼吸动画：仅在 data-ball-breathe="on" 时作用于 .aibar-ball-core（即 .aibar-ball）。
+ * 节奏放慢到 4.2s、振幅压到 1.04：更克制、更接近「安静地起伏」，避免快循环显得躁动。 */
+@keyframes aibarBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+[data-ball-breathe='on'] .aibar-ball-core {
+  animation: aibarBreathe 4200ms ease-in-out infinite;
+}
+
+/* 球体本体不参与文本选择：避免拖动/连点时把球内元素刷成选中态 */
+.aibar-ball-core {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* halo：发光环 —— 在既有 box-shadow（投影 + 内描边）之上追加外发光环，强化悬浮感。
+   V1.6 打磨：发光环 3px→2px、外发光 18px/2px→14px/1px，保持克制，不糊边、不加粗边框 */
+[data-ball='halo'] .aibar-ball-core {
+  box-shadow:
+    var(--shadow-ball),
+    inset 0 1px 0 var(--ball-rim),
+    0 0 0 2px var(--accent-wash),
+    0 0 14px 1px var(--accent);
+}
+
+/* porcelain：哑光瓷感 —— 柔化内阴影 + 轻微去饱和，保留既有渐变背景（不覆盖 background） */
+[data-ball='porcelain'] .aibar-ball-core {
+  box-shadow:
+    var(--shadow-ball),
+    inset 0 2px 6px rgba(0, 0, 0, 0.18),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.55);
+  filter: saturate(0.82) brightness(1.02);
+}
+
+/* squircle：圆角方 —— 覆盖 .aibar-ball 的 50% 圆角（属性选择器 + 类，特异性更高，无需 !important） */
+[data-ball='squircle'] .aibar-ball-core {
+  border-radius: 30%;
+}
+
+/* ============================================================= */
+/* v1.2 「球会累」：连续追问累积后，球面浮现极淡的待处理气泡      */
+/* 设计口径：要「极淡」，是余光里能察觉的疲惫感，不是提醒徽标。    */
+/* 全部走 token（--accent-wash），不硬编码色值。                  */
+/* ============================================================= */
+.aibar-tired {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 28%, var(--accent-wash) 0 5px, transparent 6px),
+    radial-gradient(circle at 68% 34%, var(--accent-wash) 0 3px, transparent 4px),
+    radial-gradient(circle at 42% 70%, var(--accent-wash) 0 4px, transparent 5px),
+    radial-gradient(circle at 74% 66%, var(--accent-wash) 0 2px, transparent 3px);
+  opacity: 0.85;
+}
+
+/* ============================================================= */
+/* v1.2 连续投喂徽标：素材包计数，点击一次性「一起问」          */
+/* ============================================================= */
+.aibar-fed-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--r-ball);
+  background: var(--accent);
+  color: #fff;
+  font-size: var(--fs-2);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-menu);
+  z-index: 3;
+}
+
+/* 完成庆祝在「减少动态效果」偏好下不播放（粒子/墨滴由 styles.css 统一禁用，
+   这里兜住本文件可能引入的额外动画） */
+@media (prefers-reduced-motion: reduce) {
+  .aibar-tired {
+    background: none;
+  }
+}
+
+/* ============================================================= */
+/* V1.7「让球有生命感」                                           */
+/* 纪律：一律 token；颜色取 --accent / --accent-wash / --ball-* /  */
+/* --scrim / --on-accent，圆角取 --r-ball / --r-chip，            */
+/* 过渡时长取 --dur-1..--dur-4；只有「循环/一次性演出」才用本文件   */
+/* 显式声明的语义化时长变量（见下方 --dur-* 注释）。               */
+/* ============================================================= */
+
+/* —— 语义化时长令牌（挂在 .aibar-ball-slot 上，球与其子层均可继承）——
+ * --dur-breathe-rest / -task：与 styles.css 既有三档呼吸基准一致（4000 / 1200ms）；
+ * --dur-breathe-*-dozing：打盹档 = 基准 × 2.5（10000 / 3000ms）；
+ * --dur-trail（1000ms）：彗尾淡出，需求「约 1 秒消散」；
+ * --dur-ritual（800ms）：换材质一次性仪式，需求「总时长约 0.8 秒」；
+ * --dur-guide（4800ms）：首次悬停图解的在场时长（含淡出），必须与 Ball.tsx 的
+ *   ZONE_GUIDE_MS 一致 —— JS 在同一时刻卸载节点。 */
+.aibar-ball-slot {
+  --dur-breathe-rest: 4000ms;
+  --dur-breathe-task: 1200ms;
+  --dur-breathe-rest-dozing: 10000ms;
+  --dur-breathe-task-dozing: 3000ms;
+  --dur-trail: 1000ms;
+  --dur-ritual: 800ms;
+  --dur-guide: 4800ms;
+}
+
+/* 解除停靠（细线 → 球）恢复瞬间：球从 0.92 轻轻「落定」回 1，给出归位的安定感。
+   不加 fill：动画结束后 transform 交还给 data-lift / 静态规则，避免覆盖悬停浮起的 1.03。 */
+@keyframes aibarBallIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.aibar-ball-in {
+  animation: aibarBallIn var(--dur-2) var(--ease);
+}
+
+/* V1.8.2 生命感打磨：彗点是球的「活火」，加一圈柔光让它真正像在呼吸的星火 */
+.aibar-comet-dot {
+  filter: drop-shadow(0 0 2.5px var(--accent));
+}
+
+/* 球内装饰层不参与命中：让下方三个可点区域能被 :hover 与指针命中 */
+.aibar-ball-core > svg,
+.aibar-ball-core > .ball-brand {
+  pointer-events: none;
+}
+.aibar-ball-core > .ball-brand,
+.aibar-ball-core > svg {
+  transition: transform var(--dur-1) var(--ease);
+}
+
+/* ---------- 1) 打盹 / 唤醒（data-dozing 由 Ball.tsx 写在 .aibar-ball-slot 上） ---------- */
+/* 呼吸节奏放慢 2.5 倍：静息 4s→10s、任务 1.2s→3s（属性+类，特异性高于 styles.css 的单类） */
+.aibar-ball-slot[data-dozing='true'] .aibar-breathe-rest {
+  animation-duration: var(--dur-breathe-rest-dozing);
+}
+.aibar-ball-slot[data-dozing='true'] .aibar-breathe-task {
+  animation-duration: var(--dur-breathe-task-dozing);
+}
+/* 彗点亮度降到约 40%（轨道卫星同理）；用 filter 而非 opacity，
+   因为 .aibar-satellite 的 keyframes 本身会改 opacity，会盖掉普通声明 */
+/* —— V1.7 课堂静默：上课时段球彻底安静——不呼吸、不发光、不抢注意力，
+     只保留手动唤出。比打盹更彻底：打盹还有慢呼吸，静默态连呼吸都停。 —— */
+.aibar-ball-slot[data-quiet='true'] .aibar-breathe-rest,
+.aibar-ball-slot[data-quiet='true'] .aibar-breathe-task,
+.aibar-ball-slot[data-quiet='true'] .aibar-breathe-flick {
+  animation: none;
+}
+.aibar-ball-slot[data-quiet='true'] .aibar-comet-dot,
+.aibar-ball-slot[data-quiet='true'] .aibar-satellite {
+  filter: brightness(0.35);
+}
+/* 静默态下球体略微收敛（像是屏住呼吸），但保持可点 */
+.aibar-ball-slot[data-quiet='true'] .aibar-ball-core {
+  transform: scale(0.94);
+}
+
+.aibar-ball-slot[data-dozing='true'] .aibar-comet-dot,
+.aibar-ball-slot[data-dozing='true'] .aibar-satellite {
+  filter: brightness(0.4);
+}
+/* 整体轻微降饱和 */
+.aibar-ball-slot[data-dozing='true'] .aibar-ball-core {
+  filter: saturate(0.86);
+}
+/* 醒来：0.3s 内（--dur-3）把亮度与节奏还回来 */
+.aibar-ball-slot .aibar-ball-core,
+.aibar-ball-slot .aibar-comet-dot,
+.aibar-ball-slot .aibar-satellite {
+  transition: filter var(--dur-3) var(--ease);
+}
+
+/* ---------- 2) 球面三区（球心 / 彗点 / 弧光环） ---------- */
+.aibar-zone {
+  position: absolute;
+  border-radius: var(--r-ball);
+  background: transparent;
+  transition: transform var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+/* V1.8.7：三区合并为一层，覆盖整个球。
+   此前是「外圈 / 球心 / 左下小点」三层各自指向不同动作，用户分辨不出自己点的是哪一区，
+   于是「想开聊天却触发了截图」成为常态。现在整球只有一个语义：点一下 = 打开聊天。 */
+.aibar-zone-all { inset: 0; border-radius: inherit; }
+/* hover 轻微放大 + 极淡 accent 晕（纯 token，不引新色） */
+.aibar-zone:hover {
+  transform: scale(1.06);
+  background: radial-gradient(closest-side, var(--accent-wash) 0%, rgba(0, 0, 0, 0) 100%);
+}
+/* 悬停球体时品牌标/光弧跟着微微放大，给出「按得到」的手感 */
+.aibar-zone-all:hover ~ .ball-brand,
+.aibar-zone-all:hover ~ svg {
+  transform: scale(1.04);
+}
+
+/* ---------- 3) 高光跟随鼠标（JS 只写 --hl-x / --hl-y） ---------- */
+.aibar-highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.34;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(
+    44% 34% at calc(50% + var(--hl-x, 0px)) calc(34% + var(--hl-y, 0px)),
+    var(--ball-sheen) 0%,
+    rgba(0, 0, 0, 0) 72%
+  );
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+/* ---------- 4) 彗尾留痕 ---------- */
+@keyframes aibarCometTrail {
+  0% { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(0.35); opacity: 0; }
+}
+.aibar-comet-trail {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: var(--r-ball);
+  pointer-events: none;
+  background: radial-gradient(circle, var(--ball-glow) 0%, rgba(0, 0, 0, 0) 72%);
+  box-shadow: 0 0 6px 1px var(--accent-wash);
+  animation: aibarCometTrail var(--dur-trail) var(--ease) forwards;
+}
+
+/* ---------- 5) 影子 + 悬停浮起 ---------- */
+/* 球窗只有球那么大，影子画在球内底部并以 multiply 压暗，读作「球落在桌面上」 */
+.aibar-ball-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: 54%;
+  height: 9%;
+  transform: translateX(-50%);
+  border-radius: var(--r-ball);
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.3;
+  filter: blur(4px);
+  background: radial-gradient(closest-side, var(--scrim) 0%, rgba(0, 0, 0, 0) 100%);
+  transition: opacity var(--dur-2) var(--ease), width var(--dur-2) var(--ease);
+}
+/* 悬停浮起：球上移 2px + 放大 1.03（放大挂在 slot 上，绕开呼吸动画对 transform 的占用；
+   上移用 position:relative 的 top，同样不与 transform 打架） */
+.aibar-ball-slot[data-lift] {
+  transform: scale(1.03);
+  transition: transform var(--dur-2) var(--ease);
+}
+.aibar-ball-slot[data-lift] .aibar-ball-core {
+  top: -2px;
+}
+.aibar-ball-slot .aibar-ball-core {
+  transition: top var(--dur-2) var(--ease);
+}
+/* 光源不变、距离变远 → 影子更小更淡 */
+.aibar-ball-slot[data-lift] .aibar-ball-shadow {
+  width: 40%;
+  opacity: 0.18;
+}
+/* 按下态（V1.10 / data-pressed）：触摸屏没有 hover，
+   手指按下去必须**立刻**有反馈，否则老师会以为「没点到」而再按一次。
+   比拖动态轻一档：按下 1.015、拖动 1.05（拖动才是「球被拎起来了」）。 */
+.aibar-ball-slot[data-pressed]:not([data-dragging]) {
+  transform: scale(1.015);
+  transition: transform var(--dur-1) var(--ease);
+}
+/* 拖动中（data-dragging）：比悬停更明显的「被拎起来」浮起——球放大 1.05 + 影子更宽更淡，
+   松手经 transition 平滑回落（与 data-lift 互不覆盖：拖动时 hovered 已被置否，slot 只挂 data-dragging）。 */
+.aibar-ball-slot[data-dragging] {
+  transform: scale(1.05);
+  transition: transform var(--dur-2) var(--ease);
+}
+.aibar-ball-slot[data-dragging] .aibar-ball-shadow {
+  width: 50%;
+  opacity: 0.16;
+}
+
+/* ---------- 6) 换材质仪式（一次性，不做永久循环） ---------- */
+@keyframes aibarMaterialRitual {
+  0% { opacity: 0; backdrop-filter: brightness(1); -webkit-backdrop-filter: brightness(1); }
+  40% { opacity: 1; backdrop-filter: brightness(0.3); -webkit-backdrop-filter: brightness(0.3); }
+  100% { opacity: 0; backdrop-filter: brightness(1); -webkit-backdrop-filter: brightness(1); }
+}
+.aibar-material-ritual {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--scrim);
+  /* key 变化即重挂节点 → 动画必从 0 重播；both 保证结束后停在透明帧等待卸载 */
+  animation: aibarMaterialRitual var(--dur-ritual) var(--ease) 1 both;
+}
+
+/* ============================================================= */
+/* V1.5 主动模式：理科图解强调态 / 文科听声态 / 拖动锁定          */
+/* ============================================================= */
+
+/* 理科主动态：球体加一道「图解」强调描边与辉光（questionDetected 时再叠加脉冲环） */
+.aibar-ball-diagram {
+  box-shadow:
+    var(--shadow-ball),
+    inset 0 1px 0 var(--ball-rim),
+    0 0 0 2px var(--accent),
+    0 0 14px 2px var(--accent-wash);
+}
+/* 检测到题目：脉冲光环（独立元素承载，避免与 box-shadow 动效冲突） */
+@keyframes aibarDiagramPulse {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.16); opacity: 0; }
+}
+.aibar-diagram-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  animation: aibarDiagramPulse 1400ms var(--ease) infinite;
+}
+/* 「图解」徽标：球旁小标签；生成中（.busy）前置小圆点旋转 */
+.aibar-diagram-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 6;
+  padding: 2px 7px;
+  border: none;
+  border-radius: var(--r-ball);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-menu);
+  /* V1.8.7：徽标是「图解」的明确入口（球本体左键已统一为打开聊天），
+     所以它必须可点 —— 原来的 pointer-events:none 是 span 时代的写法。 */
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: inherit;
+}
+.aibar-diagram-badge:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+.aibar-diagram-badge::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--on-accent);
+  vertical-align: 1px;
+}
+.aibar-diagram-badge.busy::before {
+  border: 1px solid var(--on-accent);
+  border-top-color: transparent;
+  background: transparent;
+  animation: aibar-spin 900ms linear infinite;
+}
+
+/* 文科听声态：球旁脉动小点（绿色，读作「正在听」） */
+@keyframes aibarListeningDot {
+  0%, 100% { transform: scale(1); opacity: 0.4; }
+  50% { transform: scale(1.7); opacity: 1; }
+}
+.aibar-listening-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 6;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 6px 1px var(--ok);
+  pointer-events: none;
+  animation: aibarListeningDot 1200ms var(--ease) infinite;
+}
+
+/* 主动模式禁用拖动：锁定光标 + 轻微去饱和提示（拖动入口已在 Ball.tsx 直接 return） */
+.aibar-drag-locked,
+.aibar-drag-locked .aibar-ball { cursor: not-allowed; }
+.aibar-drag-locked .aibar-ball { filter: saturate(0.9); }
+
+@media (prefers-reduced-motion: reduce) {
+  .aibar-diagram-ring,
+  .aibar-diagram-badge.busy::before,
+  .aibar-listening-dot { animation: none !important; }
+}
+
+/* V1.7 生命感：减少动态效果偏好下的降级
+   —— 打盹只保留降饱和/彗点变暗（静态差异），不再放慢呼吸（cycles 不启动也可读）；
+   —— 彗尾不再生成动画（组件层仍会限时移除，无残留）。 */
+@media (prefers-reduced-motion: reduce) {
+  .aibar-ball-slot[data-dozing='true'] .aibar-breathe-rest,
+  .aibar-ball-slot[data-dozing='true'] .aibar-breathe-task {
+    animation: none !important;
+  }
+  .aibar-comet-trail {
+    animation: none !important;
+    opacity: 0;
+  }
+  .aibar-material-ritual {
+    animation: none !important;
+    opacity: 0;
+  }
+  .aibar-ball-slot[data-lift] {
+    transform: none;
+  }
+  .aibar-ball-slot[data-lift] .aibar-ball-core {
+    top: 0;
+  }
+  /* 减少动态效果：解除停靠的落定动画、拖动浮起的放大一并关掉，只保留静态位置 */
+  .aibar-ball-in {
+    animation: none !important;
+  }
+  .aibar-ball-slot[data-dragging] {
+    transform: none;
+  }
+  .aibar-zone:hover,
+  .aibar-zone-all:hover ~ .ball-brand,
+  .aibar-zone-all:hover ~ svg {
+    transform: none;
+  }
+}
+
+/* ============================================================= */
+/* V1.8.6 首次悬停图解                                            */
+/* 目的：老师第一次把鼠标停在球上时，把「球面三个位置各管什么」   */
+/* 一次讲清，不用靠试错去猜。                                     */
+/* 纪律：                                                         */
+/* 1) 整层 pointer-events: none —— 拖拽 / 点击 / 悬停一律穿透，   */
+/*    球体拖拽永远优先；                                           */
+/* 2) 不做模态：不做遮罩、不居中弹窗，只在球旁边挂一张小卡，       */
+/*    再用球面自身的高亮（外圈描边 / 虚线内圈 / 小圆点光晕）指位置；*/
+/* 3) 颜色与时长一律走 token，不新增字面色值；                     */
+/* 4) 尺寸与 Ball.tsx 的 ZONE_GUIDE_W / ZONE_GUIDE_MS 对齐：        */
+/*    width: 148 = ZONE_GUIDE_W，--dur-guide = ZONE_GUIDE_MS。      */
+/* ============================================================= */
+
+/* 一次性出场 → 停住 → 自行淡出（JS 在 --dur-guide 走完的同一刻卸载节点，
+   所以最后一帧到 0 透明，不会出现「淡到一半被切掉」的突兀感） */
+@keyframes aibarZoneGuide {
+  0%   { opacity: 0; transform: translateY(4px) scale(0.96); }
+  6%   { opacity: 1; transform: translateY(0) scale(1); }
+  88%  { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-2px) scale(0.99); }
+}
+
+.aibar-zone-guide {
+  position: absolute;
+  /* 垂直：跟着球高居中；球很小时（设置里可调到 72）夹到 2px，不越出球窗顶边 */
+  top: max(2px, calc((var(--ball-size, 96px) - 86px) / 2));
+  width: 148px;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  /* 关键：图解永远不拦截指针（拖拽优先于一切提示） */
+  pointer-events: none;
+  z-index: 8;
+  animation: aibarZoneGuide var(--dur-guide) var(--ease) both;
+}
+
+.aibar-zone-guide-title {
+  margin: 0 0 5px;
+  color: var(--text-3);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+}
+
+.aibar-zone-guide-list {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aibar-zone-guide-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-tight);
+}
+
+/* 与球面指示同色系的小标记：实心=中间，亮小点=左下角，空心=外圈 */
+.aibar-zone-guide-mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-ball);
+  border: 1px solid var(--accent);
+  background: transparent;
+}
+.aibar-zone-guide-row[data-zone='core'] .aibar-zone-guide-mark {
+  background: var(--accent);
+}
+.aibar-zone-guide-row[data-zone='comet'] .aibar-zone-guide-mark {
+  width: 5px;
+  height: 5px;
+  border: none;
+  background: var(--accent);
+  box-shadow: 0 0 4px var(--accent);
+}
+.aibar-zone-guide-text em {
+  color: var(--text-2);
+  font-style: normal;
+}
+
+/* —— 球面指示：整球一圈细描边（V1.8.7 三区合并后不再有三处指示） —— */
+.aibar-zone-guide-cues {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.aibar-zone-guide-cue {
+  position: absolute;
+  pointer-events: none;
+}
+/* 整球：贴着球缘的一道细描边（inset:0 —— 球窗即球大小，负值会被窗口裁掉） */
+.aibar-zone-guide-cue[data-zone='rim'] {
+  inset: 0;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-ball);
+  animation: aibarGuideBreathe 1600ms var(--ease) infinite;
+}
+
+@keyframes aibarGuideBreathe {
+  0%, 100% { opacity: 0.32; }
+  50%      { opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 减少动态效果：卡片不做入场/淡出（到时长直接卸载，JS 兜底），指示改为静态描边 */
+  .aibar-zone-guide {
+    animation: none !important;
+  }
+  .aibar-zone-guide-cue {
+    animation: none !important;
+    opacity: 0.75 !important;
+  }
+}
+
+/* ============================================================= */
+/* V1.8.7 贴边细线：热区 24px / 视觉 8px                          */
+/* ============================================================= */
+/* 主进程把细线窗做成「长 120 × 厚 24」的小窗（顶部/底部）或「厚 24 × 长 120」（左/右）：
+ * 24px 是可点、可悬停的热区，鼠标靠近就能命中；视觉上是那条 8px 细条。
+ *
+ * 落位规则（与 src/shared/ball-geometry.ts 同源，改一处必须改两处）：
+ * 热区窗口的**外沿** = 视觉细条的外沿 = 工作区边缘 + 4 DIP；多出来的热区厚度
+ * 一律向屏幕内侧生长。所以细条不能画在热区正中 —— 居中会让它的外沿从 4 DIP 变成
+ * 12 DIP（细条不再贴着屏幕边），而向外扩窗口又会直接出界。
+ * 因此这里按 data-edge 把细条**贴住热区靠屏幕外的那一侧**。 */
+.aibar-line-hit {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  /* 热区本身就是光标区域：整条 24px 都能按下去拖/点 */
+  cursor: pointer;
+}
+
+/* 水平细线（top / bottom）：宽满、厚 8px，贴住热区的上/下沿 */
+.aibar-line-hit[data-edge='top'] {
+  align-items: flex-start;
+}
+.aibar-line-hit[data-edge='bottom'] {
+  align-items: flex-end;
+}
+.aibar-line-hit[data-edge='top'] .aibar-line,
+.aibar-line-hit[data-edge='bottom'] .aibar-line {
+  width: 100%;
+  height: 8px;
+}
+
+/* 垂直细线（left / right）：厚 8px、长满，贴住热区的左/右沿 */
+.aibar-line-hit[data-edge='left'] {
+  justify-content: flex-start;
+}
+.aibar-line-hit[data-edge='right'] {
+  justify-content: flex-end;
+}
+.aibar-line-hit[data-edge='left'] .aibar-line,
+.aibar-line-hit[data-edge='right'] .aibar-line {
+  width: 8px;
+  height: 100%;
+}
+
+/* 悬停整条热区（而不只是那 8px）就把细条提亮 —— 这是「靠近就有反应」的可见反馈。
+   重要：悬停**只改变透明度**，绝不 resize —— 一 resize 窗口位置就会漂，
+   正是「鼠标移上去球就跑了」这类问题的根源。 */
+.aibar-line-hit:hover .aibar-line {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 减少动态效果：热区不再给额外的缩放/发光反馈，只保留透明度 */
+  .aibar-line-hit:hover .aibar-line {
+    box-shadow: none;
+  }
+}
+
+/* ============================================================= */
+/* V1.9 拖放即问：拖入内容时坞区的一行可见反馈                    */
+/* ============================================================= */
+/* 纯提示层：pointer-events:none —— 绝不拦截 HTML5 拖放事件本身
+   （拖放判定仍由根节点的 onDragOver/onDrop 负责，这里只负责「看得见」）。 */
+.aibar-drop-hint {
+  position: absolute;
+  /* 以「球」为居中基准（球贴窗口左边，窗口比球宽得多，按窗口居中会跑到球外面去） */
+  left: calc(var(--ball-size, 96px) / 2);
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 3px 10px;
+  border-radius: var(--r-chip);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-menu);
+  animation: aibarDropHint var(--dur-1) var(--ease) both;
+}
+
+/* 落点：坞区（ballSize..ballSize+DOCK_H）里垂直居中，与朝上的球互不遮挡 */
+.aibar-drop-hint[data-anchor='below'] {
+  top: calc(var(--ball-size, 96px) + 26px);
+}
+.aibar-drop-hint[data-anchor='above'] {
+  bottom: calc(var(--ball-size, 96px) + 26px);
+}
+
+@keyframes aibarDropHint {
+  from { opacity: 0; transform: translateX(-50%) scale(0.94); }
+  to   { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aibar-drop-hint {
+    animation: none !important;
+  }
+}
+
+
+/* ============================================================= */
+/* V1.9.1 球窗点击穿透：可交互区契约                              */
+/* ============================================================= */
+/* 背景：球窗是固定大窗（max(280,ballSize) × ballSize+80），球只占 96×96，
+ * 剩下那圈透明区必须「穿透」到桌面，否则老师点桌面图标 / 浏览器标签点不动。
+ *
+ * 穿透开关由主进程执行（setIgnoreMouseEvents），**判定**完全在渲染层按 DOM 命中做：
+ *   document.elementFromPoint(x, y).closest(INTERACTIVE_SELECTOR)
+ * 选择器的四个成员（见 Ball.tsx 的 INTERACTIVE_SELECTOR）就是下面的四条规则。
+ *
+ * 这组规则的目的只有一个：把「可交互区」的存在性钉死。
+ * 一旦将来有人在某个父层加了 pointer-events:none（本文件里 .aibar-zone-guide /
+ * .aibar-drop-hint / 球内装饰层确实都是 none），elementFromPoint 就会跳过这些元素，
+ * 命中判定会**静默**失效 —— 表现为「球看得见但点不动」，且没有任何报错。
+ * 所以这里显式声明 auto，与 TS 里的选择器形成一对可互相校验的契约。
+ * 注意：这里只钉 pointer-events，不改任何布局/尺寸，视觉零变化。 */
+/* 只钉 pointer-events，不碰 cursor：`.aibar-drag-locked`（主动模式禁用拖动）已经管了光标，
+ * 这里再声明 cursor 会按样式表顺序与之打架，属于无收益的回归风险。 */
+.aibar-ball-slot,
+.aibar-skills-dock,
+.aibar-line-hit {
+  pointer-events: auto;
+}
+
+/* ============================================================= */
+/* R08 触摸专项：把「手指滑动」从浏览器手势里赎回来               */
+/* ============================================================= */
+/* 为什么必须写 touch-action: none ——
+ * 默认值 `auto` 意味着「手指在这块区域上滑动 = 滚动 / 双指缩放」。
+ * 浏览器一旦认定这次触摸是滚动手势，就会在**开始滚动的瞬间**给页面发
+ * `pointercancel` 并停止投递 `pointermove`。对拖拽来说这是致命的：
+ *   手指按下 → 移动 ~10px（浏览器判定为滚动）→ pointercancel → 球停在原地。
+ * 用户看到的就是「手指在屏幕上滑，球不动」（鼠标没有这套手势仲裁，所以鼠标正常）。
+ *
+ * 只钉在**四个可拖动/可点区**上，不加在根节点：
+ * 图解面板内部若将来出现可滚动内容，父层的 touch-action 会一并限制它，
+ * 范围越小越安全。`user-select` / `-webkit-touch-callout` 一起钉住，
+ * 避免长按把球内文字刷成选中态、或弹出系统文本菜单。 */
+.aibar-ball-slot,
+.aibar-skills-dock,
+.aibar-line-hit {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ============================================================= */
+/* V1.10 N02：快捷条收起动画（160ms，只切透明度，不动几何）        */
+/* ============================================================= */
+/* 触摸没有 hover，收起由「按在别处 / 2.5s 无输入 / 窗口失焦」三条路径触发。
+   卸载前留 160ms 让淡出走完（Ball.tsx 的 dockHeld），否则按钮会「啪」地消失。
+   pointer-events: none 必须写：淡出期间那块区域不该再吃点击。 */
+.aibar-skills-dock[data-closing='true'] {
+  opacity: 0;
+  transform: translateY(-2px) scale(0.98);
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+  pointer-events: none;
+}
+
+/* ============================================================= */
+/* Valpha-fix16：按题生成「生成中 / 失败」小窗（球旁静默提示，不弹大框） */
+/* ============================================================= */
+.aibar-labgen {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(14, 20, 36, 0.92);
+  color: #eaf1ff;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(120, 160, 230, 0.35);
+  pointer-events: auto;
+  cursor: default;
+  animation: aibarLabgenIn 160ms var(--ease, ease) both;
+}
+@keyframes aibarLabgenIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.aibar-labgen-spin {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(120, 160, 230, 0.35);
+  border-top-color: #6fb0ff;
+  animation: aibarLabgenSpin 760ms linear infinite;
+}
+@keyframes aibarLabgenSpin { to { transform: rotate(360deg); } }
+.aibar-labgen-body { display: flex; flex-direction: column; min-width: 0; }
+.aibar-labgen-title { font-weight: 700; }
+.aibar-labgen-fail { color: #ff8a8a; }
+.aibar-labgen-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #aebfd8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.aibar-labgen-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.aibar-labgen-btn {
+  border: 1px solid rgba(120, 160, 230, 0.4);
+  background: transparent;
+  color: #cfe0ff;
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.aibar-labgen-btn:hover { background: rgba(120, 160, 230, 0.18); }
+.aibar-labgen-primary { background: #3a6bd6; border-color: #3a6bd6; color: #fff; }
+.aibar-labgen-primary:hover { background: #4a7be6; }
+.aibar-labgen-close { color: #9fb0cc; }
+

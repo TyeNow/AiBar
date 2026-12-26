@@ -1,0 +1,144 @@
+/**
+ * ClassIslandGroup.css（V1.8.7 主动模式开启前的探测提示）
+ *
+ * 纪律：与其它组件样式同款——颜色 / 字号 / 行高一律引用 styles/tokens.css 的令牌，
+ *      本文件不出现任何字面色值、字号。
+ *      类名 am- 前缀（active mode），不改动任何已存在的类。
+ *
+ * 为什么单独一个文件：本分组此前没有自己的样式文件（.ci-card 等在 SettingsWindow.css 里，
+ * 那个文件有别的工人在并发改），新增样式写在自己的文件里可以零冲突。
+ */
+
+/* 探测进行中的即时反馈：跟在「主动模式」开关下面，说明「点了有反应，在查」 */
+.am-probe-hint {
+  margin: -4px 0 8px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--text-3);
+}
+
+/* V1.12「课表来源」：跟课表读取卡连在一起（它决定「读哪份课表」） */
+.ci-src {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ci-src-label {
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--text-2);
+}
+
+/* 说明文字：讲清两种来源各自的行为差异 */
+.ci-src-hint {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--text-3);
+}
+
+/* 没填目录就想切到「自动读取」时的提示（醒目一点，是「你还没填路径」） */
+.ci-src-warn {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--warn);
+}
+
+/* ============================================================ */
+/* R07 主科多选（chips）                                          */
+/* ============================================================ */
+
+.subject-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 4px 8px;
+}
+
+/* 未选中：中性描边；选中：accent 底色 + 对勾感（靠 aria-pressed 与数据状态双重标记） */
+.subject-chip {
+  flex: 0 0 auto;
+  min-width: 52px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-3);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+.subject-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+.subject-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.subject-chip-on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+/* 规则说明：info 是「现在是这么工作的」，warn 是「你这样配会跟你以为的不一样」 */
+.subject-notice {
+  margin: 0 4px 10px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--text-3);
+}
+.subject-notice[data-tone='warn'] {
+  color: var(--warn);
+}
+
+/* ============================================================ */
+/* Valpha-fix7：调试模式提示条                                     */
+/* 放宽一道安全门 → 必须在界面上显眼，不能只在设置项文案里说一句    */
+/* ============================================================ */
+.settings-root .am-debug-warn,
+.am-debug-warn {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--warn, #d97706);
+  background: color-mix(in srgb, var(--warn, #d97706) 10%, transparent);
+  border-radius: var(--r-chip);
+  color: var(--text-1);
+  font-size: var(--fs-3);
+  line-height: 1.6;
+}
+
+/* ============================================================ */
+/* Valpha-fix7：清除弹窗记忆的执行结果                             */
+/* 破坏性动作的结果必须自己占一行、带颜色，不能混在说明文字里      */
+/* ============================================================ */
+.settings-root .am-clear-result,
+.am-clear-result {
+  margin: 6px 0 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-chip);
+  border-left: 2px solid var(--ok, #16a34a);
+  background: color-mix(in srgb, var(--ok, #16a34a) 9%, transparent);
+  color: var(--text-1);
+  line-height: 1.6;
+}
+.settings-root .am-clear-result.is-ok,
+.am-clear-result.is-ok {
+  border-left-color: var(--ok, #16a34a);
+  background: color-mix(in srgb, var(--ok, #16a34a) 9%, transparent);
+}
+.settings-root .am-clear-result.is-bad,
+.am-clear-result.is-bad {
+  border-left-color: var(--danger, #dc2626);
+  background: color-mix(in srgb, var(--danger, #dc2626) 10%, transparent);
+}

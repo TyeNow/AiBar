@@ -1,0 +1,134 @@
+/**
+ * ToastWindow.css（V1.6 统一通知样式）
+ * 纪律：全部引用 styles.css 的 token，禁止硬编码色值/字号/圆角/阴影。
+ * 窗体本身透明（由主进程裁剪到内容），这里只负责卡片外观；容器不铺底色，保证只有卡片可见。
+ */
+.toast-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.toast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-win);
+  color: var(--text-1);
+  animation: toast-in 180ms var(--ease, ease) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.toast-success {
+  border-left-color: var(--ok);
+}
+.toast-info {
+  border-left-color: var(--accent);
+}
+.toast-warn {
+  border-left-color: var(--warn);
+}
+.toast-error {
+  border-left-color: var(--danger);
+}
+
+.toast-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-3);
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--accent);
+  margin-top: 1px;
+}
+.toast-success .toast-icon {
+  background: var(--ok);
+}
+.toast-warn .toast-icon {
+  background: var(--warn);
+}
+.toast-error .toast-icon {
+  background: var(--danger);
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-title {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+  margin-bottom: 2px;
+}
+
+.toast-msg {
+  font-size: var(--fs-3);
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.toast-action {
+  margin-top: 8px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-3);
+  padding: 4px 10px;
+  border-radius: var(--r-chip);
+  cursor: pointer;
+}
+.toast-action:hover {
+  background: var(--surface-3);
+}
+
+.toast-close {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-7);
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.toast-close:hover {
+  color: var(--text-1);
+}

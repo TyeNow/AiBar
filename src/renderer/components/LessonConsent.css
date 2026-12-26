@@ -1,0 +1,273 @@
+/**
+ * LessonConsent.css（本节课许可协议弹窗样式）
+ *
+ * 纪律：颜色 / 圆角 / 阴影 / 字号 / 动效时长全部引用 tokens.css 的令牌
+ *      （--surface* / --text-* / --accent* / --ok / --hairline* / --fs-* / --r-chip / --r-window /
+ *        --dur-* / --ease / --lh-*），本文件不出现任何字面色值、字号、时长。
+ *      类名一律 lc- 前缀，避免与已有组件样式互相影响（本文件不改动任何已存在的类）。
+ *
+ * —— 为什么 520×340 下不会溢出 / 不会出现滚动条 ——
+ * 主进程给这个窗口固定 520×340。根节点用 height:100% + box-sizing:border-box + overflow:hidden，
+ * 于是「不可能出现滚动条」是结构保证，不依赖内容多少。剩下的问题是「内容不能被裁掉」，所以
+ * 排版按固定高度做了预算（纵向，单位 px）：
+ *   上下内边距 14 + 12                        = 26
+ *   4 处 flex gap 8×4                         = 32
+ *   head（chip 16 + 标题 21 + 引言 18 + 间隙） = 59
+ *   blocks（2 块 ×(内边距 12 + 标签 15 + 2 条×18.6)）≈ 132 + 块间 gap 8 = 140
+ *   怎么关一行（--fs-2 11px × 1.5）           = 17
+ *   footer（分隔线 1 + 上内距 8 + 按钮 32）     = 41
+ *   合计 ≈ 315 < 340，留 ~25px 余量（够 1 条文案意外折行）。
+ * 宽度同理：520 − 左右内边距 36 = 484px 内容宽，--fs-3（12px）单行可容纳约 40 个汉字，
+ * 而每条文案均控制在 30 字以内 → 每条恒为单行，不会因折行把高度撑破。
+ * 底部一行装「范围提示 + 三个按钮」：提示语 flex:1 + nowrap/ellipsis（最坏是被截断），
+ * 按钮区 flex:none，所以按钮永远不会被挤出窗外。
+ * 另外 .lc-blocks 给了 flex:0 1 auto + min-height:0，即使字号被 --fs-scale 放大，
+ * 收缩的是块容器而不是让内容推出窗外；根节点 overflow:hidden 保证永不出现滚动条。
+ */
+
+/* —— 根：满窗卡片（形态对齐 .settings-root：surface 底 + r-window + shadow-win + 细描边） —— */
+.lesson-consent {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px 12px;
+  background: var(--surface);
+  color: var(--text-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-win);
+  /* 结构层保证：任何缩放状态下都不会出现滚动条 */
+  overflow: hidden;
+  font-size: var(--fs-4);
+  line-height: var(--lh-normal);
+  animation: lc-in var(--dur-2) var(--ease) both;
+}
+
+/* 入场：从主进程置顶弹出的浮层，轻微上浮 + 淡入即可，不做炫技动效（课上会打断老师） */
+@keyframes lc-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* —— 头部：学科节次 chip + 标题 + 引言 —— */
+.lc-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* 学科 + 节次：accent-wash 淡底，明确"这是哪一节课"；长学科名省略不换行，防止撑高头部 */
+.lc-chip {
+  align-self: flex-start;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: var(--r-chip);
+  background: var(--accent-wash);
+  color: var(--accent-2);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lc-chip-sep {
+  opacity: 0.6;
+}
+
+.lc-title {
+  margin: 0;
+  font-size: var(--fs-7);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  color: var(--text-1);
+  /* 标题最多一行（15 字以内），意外换行时也不截断，只靠 line-height 吸收 */
+  word-break: break-word;
+}
+
+.lc-lead {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: var(--lh-normal);
+  color: var(--text-2);
+  word-break: break-word;
+}
+
+/* —— 两个对照块：「会发生」用 accent 竖条，「不会发生」用 ok 绿竖条（绿=可以放心） ——
+   这里刻意不用 --danger：#danger 是"出错了"的语义，用在"不会发生"上会让老师误读为警告。 */
+.lc-blocks {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lc-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+}
+.lc-block-dont {
+  border-left-color: var(--ok);
+}
+
+.lc-block-label {
+  font-size: var(--fs-2);
+  font-weight: 700;
+  line-height: var(--lh-normal);
+  letter-spacing: 0.02em;
+  color: var(--accent-2);
+}
+.lc-block-dont .lc-block-label {
+  color: var(--ok);
+}
+
+/* 条目：自绘圆点（list-style 换成 ::before，圆点颜色才跟随块语义色） */
+.lc-list {
+  margin: 0;
+  padding: 0 0 0 14px;
+  list-style: none;
+}
+
+.lc-item {
+  position: relative;
+  font-size: var(--fs-3);
+  line-height: 1.55;
+  color: var(--text-2);
+  word-break: break-word;
+}
+.lc-item::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lc-block-dont .lc-item::before {
+  background: var(--ok);
+}
+
+/* —— 怎么关：一行弱化文字，给两条关闭路径（按钮 / 设置） —— */
+.lc-exit {
+  flex: none;
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--text-3);
+  word-break: break-word;
+}
+
+/* —— 底部：范围提示 + 三个按钮。margin-top:auto 让它在内容偏短时也贴底 ——
+   三个按钮一排放得下的原因：内容宽 484px，按钮区约 242px（见 .lc-btn-ghost 的窄一号排版），
+   剩下的全给提示语；提示语 nowrap + ellipsis，最坏情况是被截断而不是把按钮挤出窗外。 */
+.lc-foot {
+  flex: none;
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* 范围提示：一句话说清「只管这一节课」；单行 + 省略号，绝不换行把 footer 撑高 */
+.lc-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lc-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* —— 按钮：三个、高度一致、一出现就可点（没有倒计时锁，也就没有 disabled 态） —— */
+.lc-btn {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: var(--r-chip);
+  font-family: inherit;
+  font-size: var(--fs-4);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+/* 主操作：允许（accent 实底，文字色走 --on-accent 以适配深色/曜石配色） */
+.lc-btn-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.lc-btn-primary:hover {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+/* 次操作：本次不用 / 不再询问本次（描边 + surface-2，不抢主操作）。
+   比主操作窄一号（--fs-3 + 左右 12px）：三个按钮要在 484px 内容宽里排一行。 */
+.lc-btn-ghost {
+  padding: 0 12px;
+  font-size: var(--fs-3);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+.lc-btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+
+.lc-btn:active {
+  transform: translateY(1px);
+}
+
+/* 键盘可见焦点：与设置窗的 focus-visible 口径一致（accent 描边） */
+.lc-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* —— 无障碍：跟随系统"减少动效" —— */
+@media (prefers-reduced-motion: reduce) {
+  .lesson-consent {
+    animation: none;
+  }
+  .lc-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

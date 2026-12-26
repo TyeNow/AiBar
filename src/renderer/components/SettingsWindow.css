@@ -1,0 +1,1401 @@
+/**
+ * SettingsWindow.css（共址样式，仅承载设置窗新增控件）。
+ * 复用全局令牌（styles.css 的 :root / [data-theme] 等），禁止硬编码色值、字号、圆角、阴影、时长；
+ * 动效时长仅用 --dur-1..4。全局 settings.* 类已在 styles.css 定义，此处只补充本窗口新增控件。
+ */
+
+/* —— 侧边导航分区（V1.6）：分组标题 + 可滚动，480 窄窗不溢出 —— */
+.settings-root .settings-nav {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  /* V1.8.5：在 flex 列里给导航一个可滚动的边界，分组溢出时优雅滚动而非撑破布局 */
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+/* V1.8.5 导航可用性：focus 与全应用一致（accent 描边），激活项用左侧 accent 细条清晰标记 */
+.settings-root .nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.settings-root .nav-active {
+  position: relative;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.settings-root .settings-nav::-webkit-scrollbar {
+  width: 6px;
+}
+.settings-root .settings-nav::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border-radius: 999px;
+}
+/* V1.7 设置项搜索：项目一多就必须能搜。搜索框贴在导航顶部，随导航一起滚动到视野外 */
+.settings-search {
+  flex: none;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.settings-search-input {
+  width: 100%;
+  font-size: var(--fs-3);
+}
+
+.settings-search-empty {
+  padding: 8px 12px;
+  margin: 0;
+}
+
+.nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+.nav-section-title {
+  /* 分区标题在两种形态下共用同一套排版：可折叠时是 <button>（带指示符），
+     常显时是 <div>（指示符位置留空）。都走 flex + 固定宽度指示符，
+     保证「常用」与其它分区标题的文字左边缘对齐，不会出现参差的锯齿。 */
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 2px;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
+
+/* —— V1.8.5 可折叠分区标题 ——
+   标题本身就是按钮：老师点分区名展开/收起，指示符跟着转。
+   只用已有令牌（--fs / --text / --dur / --ease），不引入新色值或新时长。 */
+.nav-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  /* 只继承字体族：字号/颜色/内边距留给 .nav-section-title，
+     免得按钮默认字体把分区标题的层级感打平 */
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.nav-section-toggle:hover {
+  color: var(--text-2);
+  background: var(--surface-2);
+}
+.nav-section-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.nav-section-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-caret {
+  flex: none;
+  width: 10px;
+  font-size: var(--fs-2);
+  line-height: 1;
+  transform: rotate(0deg);
+  transition: transform var(--dur-1) var(--ease);
+}
+/* 展开时指示符由「▸」转 90° 变「▾」，与内容出现同步 */
+.nav-section-toggle[aria-expanded='true'] .nav-caret {
+  transform: rotate(90deg);
+}
+
+/* —— 带说明的字段行（左侧标题+说明，右侧控件）—— */
+.set-field-desc {
+  align-items: flex-start;
+}
+.set-field-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.set-field-control {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.set-field-control .segmented {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.set-field-suffix {
+  margin-left: 4px;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+.num-input {
+  width: 96px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* —— 备份面板（V1.6：状态反馈 + 上次备份时间）—— */
+.backup-panel {
+  display: flex;
+  flex-direction: column;
+}
+.backup-last {
+  padding: 6px 4px;
+  border-bottom: none;
+}
+.backup-time {
+  font-size: var(--fs-3);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.backup-time-empty {
+  color: var(--text-3);
+}
+.backup-msg {
+  margin: 4px 4px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  color: var(--text-2);
+  word-break: break-all;
+}
+.backup-msg[data-phase='ok'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.backup-msg[data-phase='error'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.backup-msg[data-phase='working'] {
+  color: var(--text-2);
+}
+
+/* 分组内分隔线 */
+.set-divider {
+  height: 1px;
+  background: var(--hairline);
+  margin: 8px 4px;
+}
+
+/* —— 可编辑快捷键录制器 —— */
+.set-row-shortcut {
+  gap: 12px;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shortcut-recorder {
+  min-width: 96px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+  border-radius: var(--r-chip);
+  font-family: 'Cascadia Code', 'Consolas', monospace;
+  font-size: var(--fs-3);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.shortcut-recorder:hover {
+  border-color: var(--accent);
+}
+.shortcut-recorder.armed {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-2);
+}
+.shortcut-recorder.empty {
+  color: var(--text-3);
+}
+.shortcut-clear {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-7);
+  line-height: 1;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.shortcut-clear:hover {
+  color: var(--danger);
+  background: var(--surface-3);
+}
+
+/* 命令面板说明块 */
+.cmd-palette-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+}
+.cmd-palette-text {
+  font-size: var(--fs-3);
+  color: var(--text-2);
+  line-height: 1.6;
+}
+.cmd-palette-text .kbd {
+  margin: 0 2px;
+}
+
+/* —— 提示词模板库 —— */
+.prompt-lib {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prompt-lib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.prompt-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+}
+.prompt-item.active {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.prompt-item.editing {
+  border-color: var(--accent);
+}
+.prompt-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.prompt-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.prompt-item-name {
+  font-size: var(--fs-4);
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prompt-item-summary {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.prompt-item-actions {
+  align-self: flex-start;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.prompt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 14px;
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+}
+.prompt-empty-title {
+  font-size: var(--fs-4);
+  color: var(--text-1);
+}
+.prompt-empty-hint {
+  font-size: var(--fs-3);
+  color: var(--text-3);
+  line-height: 1.6;
+}
+.prompt-empty-btn {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  margin-top: 4px;
+}
+.prompt-edit-title {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  color: var(--text-1);
+  padding-bottom: 2px;
+}
+.prompt-item-badge {
+  flex: none;
+  font-size: var(--fs-2);
+  color: var(--accent-2);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.prompt-item-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.link-danger {
+  color: var(--danger);
+}
+.link-danger:hover {
+  color: var(--danger);
+  filter: brightness(1.05);
+}
+.prompt-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+}
+
+/* —— 备份按钮 —— */
+.backup-actions {
+  display: flex;
+  gap: 10px;
+  padding: 6px 4px;
+}
+.btn-primary,
+.btn-secondary {
+  flex: 1;
+  height: 34px;
+  border-radius: var(--r-chip);
+  font-size: var(--fs-4);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.btn-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+.btn-secondary {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+.btn-secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+
+/* —— classisland / 主动模式分组（V1.5）—— */
+
+/* 只读状态卡片：classisland 连接态 + 主动模式运行态 */
+.classisland-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+}
+.classisland-status-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.status-dot.on {
+  background: var(--ok);
+}
+.status-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-3);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 分组小节标题（每节课触发方式） */
+.classisland-section {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  color: var(--text-1);
+  padding: 10px 4px 4px;
+}
+
+/* 九科触发方式矩阵：科目名 + 五选项卡（窄栏下分段控件折行，标签右对齐） */
+.subject-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+.subject-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+.subject-label {
+  flex: none;
+  width: 40px;
+  font-size: var(--fs-3);
+  color: var(--text-2);
+}
+.subject-row .segmented {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.subject-row .seg-item {
+  padding: 4px 8px;
+  font-size: var(--fs-2);
+}
+
+/* ============================================================ */
+/* V1.8.5 可复用状态 pill（规范状态语言）                          */
+/* 其它组件直接挂 .status-pill.ok/.warn/.off/.loading/.danger      */
+/* 颜色语义与下方三张状态卡一致，统一由 --status-* 令牌驱动         */
+/* ============================================================ */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: var(--r-chip);
+  font-size: var(--fs-2);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--status-off-bg);
+  color: var(--status-off);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.status-pill.ok { background: var(--status-ok-bg); color: var(--status-ok); }
+.status-pill.warn { background: var(--status-warn-bg); color: var(--status-warn); }
+.status-pill.danger { background: var(--status-danger-bg); color: var(--status-danger); }
+.status-pill.off { background: var(--status-off-bg); color: var(--status-off); }
+.status-pill.loading { background: var(--status-loading-bg); color: var(--status-loading); }
+
+/* ============================================================ */
+/* V1.8.2 设置首页「AI 连接」常驻卡片                              */
+/* ============================================================ */
+.ai-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--text-3);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  transition: border-color var(--dur-2) var(--ease);
+}
+.ai-status-card[data-state='ready'] { border-left-color: var(--status-warn); }
+.ai-status-card[data-state='ok'] { border-left-color: var(--status-ok); }
+.ai-status-card[data-state='error'] { border-left-color: var(--status-danger); }
+.ai-status-card[data-state='empty'] { border-left-color: var(--status-warn); }
+
+.ai-status-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 3px rgba(23, 24, 28, 0.06);
+}
+.ai-status-card[data-state='ready'] .ai-status-dot { background: var(--status-warn); box-shadow: 0 0 0 3px var(--status-warn-bg); }
+.ai-status-card[data-state='ok'] .ai-status-dot { background: var(--status-ok); box-shadow: 0 0 0 3px var(--status-ok-bg); }
+.ai-status-card[data-state='error'] .ai-status-dot { background: var(--status-danger); box-shadow: 0 0 0 3px var(--status-danger-bg); }
+.ai-status-card[data-state='empty'] .ai-status-dot { background: var(--status-warn); box-shadow: 0 0 0 3px var(--status-warn-bg); }
+.ai-status-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+.ai-status-pill {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: var(--fs-2);
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.ai-status-card[data-state='ready'] .ai-status-pill { background: var(--status-warn-bg); color: var(--status-warn); }
+.ai-status-card[data-state='ok'] .ai-status-pill { background: var(--status-ok-bg); color: var(--status-ok); }
+.ai-status-card[data-state='error'] .ai-status-pill { background: var(--status-danger-bg); color: var(--status-danger); }
+.ai-status-card[data-state='empty'] .ai-status-pill { background: var(--status-warn-bg); color: var(--status-warn); }
+
+.ai-status-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+.ai-status-sep { opacity: 0.6; }
+.ai-status-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ai-status-detail {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.ai-status-go {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease);
+}
+.ai-status-go:hover { color: var(--accent-2); }
+
+/* ============================================================ */
+/* V1.8.3 主动模式状态卡（与 AI 连接卡同规格）                     */
+/* 四态：on 运行中(绿) / standby 待命(琥珀) / off 未开启(灰) / 读取中(灰) */
+/* ============================================================ */
+.active-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--text-3);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  transition: border-color var(--dur-2) var(--ease);
+}
+.active-status-card[data-state='on'] { border-left-color: var(--status-ok); }
+.active-status-card[data-state='standby'] { border-left-color: var(--status-warn); }
+
+.active-status-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.active-status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 3px rgba(23, 24, 28, 0.06);
+}
+.active-status-card[data-state='on'] .active-status-dot {
+  background: var(--status-ok);
+  box-shadow: 0 0 0 3px var(--status-ok-bg);
+}
+.active-status-card[data-state='standby'] .active-status-dot {
+  background: var(--status-warn);
+  box-shadow: 0 0 0 3px var(--status-warn-bg);
+}
+.active-status-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+.active-status-pill {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: var(--fs-2);
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.active-status-card[data-state='on'] .active-status-pill { background: var(--status-ok-bg); color: var(--status-ok); }
+.active-status-card[data-state='standby'] .active-status-pill { background: var(--status-warn-bg); color: var(--status-warn); }
+
+.active-status-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+.active-status-ci-label { opacity: 0.85; }
+.active-status-detail {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+/* ============================================================ */
+/* V1.8.4 ClassIsland 课表自动导入卡                              */
+/* 四态：ok 已找到(绿) / warn 读不出课表(琥珀) / off 未找到(灰) / loading */
+/* 设计意图：老师不该看见任何需要他填的东西——先自己找，找不到才露出目录框 */
+/* ============================================================ */
+.ci-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--text-3);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  transition: border-color var(--dur-2) var(--ease);
+}
+.ci-card[data-state='ok'] { border-left-color: var(--status-ok); }
+.ci-card[data-state='warn'] { border-left-color: var(--status-warn); }
+
+.ci-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ci-card-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 3px rgba(23, 24, 28, 0.06);
+}
+.ci-card[data-state='ok'] .ci-card-dot {
+  background: var(--status-ok);
+  box-shadow: 0 0 0 3px var(--status-ok-bg);
+}
+.ci-card[data-state='warn'] .ci-card-dot {
+  background: var(--status-warn);
+  box-shadow: 0 0 0 3px var(--status-warn-bg);
+}
+.ci-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+.ci-card-pill {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: var(--fs-2);
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.ci-card[data-state='ok'] .ci-card-pill { background: var(--status-ok-bg); color: var(--status-ok); }
+.ci-card[data-state='warn'] .ci-card-pill { background: var(--status-warn-bg); color: var(--status-warn); }
+
+.ci-card-detail {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+/* 目录是诊断信息，等宽字体 + 可选中，方便老师复制给我们排障 */
+.ci-card-dir {
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: var(--r-chip);
+  background: var(--surface-3);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--fs-1);
+  line-height: 1.4;
+  color: var(--text-2);
+  word-break: break-all;
+  user-select: text;
+}
+.ci-card-hint {
+  margin: 0;
+  font-size: var(--fs-1);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.ci-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* V1.8.4：目录输入框始终可见且占满一行（用户要求「提供占位符，输入后自动读取」） */
+.ci-card-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ci-card-field-label {
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.ci-card-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-3);
+  font-size: var(--fs-2);
+  color: var(--text-1);
+  transition: border-color var(--dur-1) var(--ease);
+}
+.ci-card-input::placeholder {
+  color: var(--text-3);
+  opacity: 0.85;
+}
+.ci-card-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ci-card-btn {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-chip);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-size: var(--fs-2);
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+.ci-card-btn:hover:not(:disabled) { opacity: 0.9; }
+.ci-card-btn:active:not(:disabled) { transform: translateY(1px); }
+.ci-card-btn:disabled { opacity: 0.5; cursor: default; }
+.ci-card-receipt {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: 1.5;
+  color: var(--ok);
+}
+
+/* ============================================================ */
+/* V1.8.5 关于页第二组动作（重新观看引导）                          */
+/* 与「导出诊断包」同一容器规格（.about-export 的按钮宽度/说明间距都复用）， */
+/* 但它紧跟在导出块下面，去掉上边框与上内距，避免两条分隔线挤在一起。 */
+/* ============================================================ */
+.about-export.about-replay {
+  border-top: none;
+  padding-top: 0;
+}
+
+/* ============================================================ */
+/* V1.8.5 窄窗响应式（窗口被拖窄到约 460/420 时，导航优雅收窄 + 内容滚动，避免分栏崩坏） */
+/* ============================================================ */
+@media (max-width: 460px) {
+  .settings-root .settings-nav {
+    width: 116px;
+    padding: 8px 6px;
+  }
+  .settings-root .nav-section-title {
+    padding: 6px 6px 2px;
+  }
+  .settings-root .nav-item {
+    padding: 7px 8px;
+    font-size: var(--fs-3);
+  }
+  .settings-root .settings-search {
+    padding: 6px 6px 8px;
+  }
+  .settings-root .settings-scroll {
+    padding: 12px;
+  }
+}
+
+/* —— 「模型与 API」高级设置折叠（决策 #39）——
+ * 与左侧导航折叠同一套箭头语言：复用 .nav-caret 的 ▸，展开时转 90°。
+ * 温度 / 翻译目标语言 / 润色风格是「调一次就再也不动」的参数，默认收起；
+ * 提供商、地址、Key、模型、测试连接仍平铺在最外层。 */
+.settings-root .model-advanced-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-root .model-advanced-toggle:hover {
+  color: var(--accent-2);
+}
+.settings-root .model-advanced-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.settings-root .model-advanced-toggle[aria-expanded='true'] .nav-caret {
+  transform: rotate(90deg);
+}
+.settings-root .model-advanced-body {
+  padding-top: 4px;
+}
+
+/* —— 快捷键冲突标红（决策 #49 的 UI 部分）——
+ * 冲突项：标签与分隔线变红，并在下方给一句人话提示（「这个键被其他程序占用了」）。
+ * 目前主进程不回传注册结果，所以这套样式暂时不会被点亮（见 ShortcutsGroup 的说明）。 */
+.settings-root .set-row-conflict {
+  border-bottom-color: var(--danger);
+}
+.settings-root .set-label-conflict {
+  color: var(--danger);
+}
+.settings-root .set-label-conflict + .shortcut-recorder {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.settings-root .set-conflict-hint {
+  margin: -2px 0 8px;
+  color: var(--danger);
+}
+
+/* ============================================================ */
+/* R16 底部固定操作条 + 二次确认                                  */
+/* ============================================================ */
+
+/* 未保存改动的小圆点：贴在标题右侧，比「(3)」更不吵，但一眼能看见 */
+.settings-root .settings-dirty-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* 操作条：作为 .settings-root 的第三个 flex 子项固定在底部。
+   不用 position: fixed —— 设置窗是无边框窗口，fixed 会跑出圆角裁切之外。 */
+.settings-root .settings-actionbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+}
+.settings-root .set-actionbar-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.settings-root .set-actionbar-dirty {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+/* 操作条按钮：中性描边，主行动用 accent 填充；三者尺寸一致，避免「确定」被挤成小块 */
+.settings-root .set-btn {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-3);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.settings-root .set-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+.settings-root .set-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.settings-root .set-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.settings-root .set-btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.settings-root .set-btn-ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.settings-root .set-btn-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.settings-root .set-btn-primary:hover:not(:disabled) {
+  background: var(--accent-2);
+  color: var(--on-accent);
+}
+.settings-root .set-btn-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-accent);
+}
+.settings-root .set-btn-danger:hover:not(:disabled) {
+  filter: brightness(0.94);
+  color: var(--on-accent);
+}
+
+/* 二次确认：遮罩 + 居中卡片。遮罩吃点击（点外面不关闭：这是要老师看清楚的一件事） */
+.settings-root .set-confirm-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--scrim);
+  z-index: 40;
+}
+.settings-root {
+  /* 确认浮层用绝对定位铺满窗口：给最近的定位祖先 */
+  position: relative;
+}
+.settings-root .set-confirm-card {
+  width: min(340px, 100%);
+  padding: 16px;
+  border-radius: var(--r-card);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.settings-root .set-confirm-title {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  color: var(--text-1);
+  margin-bottom: 8px;
+}
+.settings-root .set-confirm-card[data-tone='danger'] .set-confirm-title {
+  color: var(--danger);
+}
+.settings-root .set-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.settings-root .set-confirm-body p {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.settings-root .set-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ============================================================ */
+/* N05 课件分组：每科改动幅度 + 高亮                              */
+/* 只用既有令牌（--text-* / --surface-* / --accent / --fs-* / --r-chip） */
+/* ============================================================ */
+
+/* 顶部总说明：老师说「先告诉我它会不会直接改我的课件」，所以这句要比普通注脚显眼 */
+.settings-root .courseware-lead {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: var(--r-chip);
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  line-height: 1.55;
+}
+/* 三档边界的一句话解释（避免老师靠猜） */
+.settings-root .courseware-levels {
+  margin: 0 0 6px;
+  line-height: 1.6;
+}
+/* 九科行：分段控件不占满整行，右侧留出视觉呼吸 */
+.settings-root .courseware-row .segmented {
+  flex: 1;
+  justify-content: flex-end;
+}
+.settings-root .courseware-hint {
+  margin: 8px 0 2px;
+  line-height: 1.6;
+}
+
+/* ============================================================ */
+/* Valpha-fix7：0–5 档滑块（替代原来的三档分段控件）              */
+/* ============================================================ */
+
+/* 九科行改成两列：科目名 + 滑块（滑块占满剩余宽度，档位徽标贴在右侧） */
+.settings-root .courseware-row-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-root .courseware-slider-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* range 原生控件各家样式不一，这里统一轨道与滑块，避免深浅色下看不见 */
+.settings-root .courseware-slider {
+  flex: 1;
+  min-width: 80px;
+  height: 4px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) 0%, var(--accent) 50%, var(--surface-3) 50%, var(--surface-3) 100%);
+  outline: none;
+  cursor: pointer;
+}
+.settings-root .courseware-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface-1);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  cursor: grab;
+}
+.settings-root .courseware-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+}
+.settings-root .courseware-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface-1);
+  cursor: grab;
+}
+.settings-root .courseware-slider:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-weak, rgb(0 0 0 / 12%));
+}
+/* 档位徽标：宽度固定，避免拖动时整行跳动 */
+.settings-root .courseware-level-badge {
+  flex: 0 0 auto;
+  min-width: 64px;
+  padding: 1px 6px;
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.settings-root .courseware-level-badge.is-off {
+  color: var(--text-3);
+}
+/* 「九科一起设」的快捷按钮组：窄窗下换行，不撑破 */
+.settings-root .courseware-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.settings-root .courseware-bulk-btn {
+  padding: 2px 8px;
+  font-size: var(--fs-2);
+}
+/* 档位说明表 */
+.settings-root .courseware-tier-help {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border-radius: var(--r-chip);
+  font-size: var(--fs-2);
+  color: var(--text-2);
+}
+.settings-root .courseware-tier-help > summary {
+  cursor: pointer;
+  color: var(--text-1);
+  font-size: var(--fs-3);
+}
+.settings-root .courseware-tier-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.settings-root .courseware-tier-list > li {
+  display: flex;
+  gap: 8px;
+  line-height: 1.6;
+}
+.settings-root .courseware-tier-list > li.is-off {
+  color: var(--text-3);
+}
+.settings-root .courseware-tier-no {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 20px;
+  border-radius: var(--r-chip);
+  background: var(--surface-3);
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.settings-root .courseware-tier-list > li.is-off .courseware-tier-no {
+  font-size: 10px;
+}
+.settings-root .courseware-tier-body b {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* ============================================================ */
+/* N07 每科触发方式（多选）                                        */
+/* ============================================================ */
+
+.settings-root .trigger-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px 8px;
+}
+.settings-root .trigger-bulk-text {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  line-height: 1.5;
+}
+.settings-root .trigger-bulk-btn {
+  flex: none;
+  padding: 4px 8px;
+  font-size: var(--fs-2);
+  white-space: nowrap;
+}
+/* 一行一科：科目名与「不会自动触发」同一行，三个勾选在下一行（480 窄窗不挤爆） */
+.settings-root .trigger-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.settings-root .trigger-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-root .trigger-head .subject-label {
+  width: auto;
+}
+.settings-root .trigger-empty {
+  margin-left: auto;
+  font-size: var(--fs-2);
+  color: var(--warn);
+  white-space: nowrap;
+}
+.settings-root .trigger-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.settings-root .trigger-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-3);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.settings-root .trigger-check input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.settings-root .trigger-check-on {
+  color: var(--text-1);
+}
+
+/* ============================================================ */
+/* N06 隐藏球的程序列表                                            */
+/* ============================================================ */
+
+.settings-root .hide-rules {
+  padding: 10px 4px 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+.settings-root .hide-rules-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.settings-root .hide-count {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.settings-root .hide-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-root .hide-input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.settings-root .hide-add {
+  flex: none;
+}
+.settings-root .hide-empty {
+  margin: 8px 0 0;
+  font-size: var(--fs-3);
+  color: var(--text-3);
+  line-height: 1.6;
+}
+.settings-root .hide-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.settings-root .hide-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+}
+.settings-root .hide-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-3);
+  color: var(--text-1);
+}
+.settings-root .hide-remove {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-4);
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.settings-root .hide-remove:hover {
+  color: var(--danger);
+  background: var(--surface-3);
+}
+.settings-root .hide-remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.settings-root .hide-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  line-height: 1.55;
+}
+.settings-root .hide-hint {
+  margin: 6px 0 0;
+  font-size: var(--fs-2);
+  color: var(--warn);
+  line-height: 1.55;
+}
+.settings-root .hide-test-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.settings-root .hide-test-note {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+.settings-root .hide-test-msg {
+  margin: 6px 0 0;
+  font-size: var(--fs-2);
+  color: var(--text-2);
+  line-height: 1.55;
+}

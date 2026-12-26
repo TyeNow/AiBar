@@ -1,0 +1,739 @@
+/**
+ * LiveWindow.css（V1.6 主界面改版）：侧边栏 + 缩放热区 + 分辨率 / DPI 适配。
+ *
+ * 纪律（与 styles.css 一致）：
+ * 1) 颜色 / 圆角 / 阴影 / 时长一律取令牌，禁止硬编码色值；深浅色由令牌自动适配。
+ * 2) 排版用 flex + CSS 变量，尺寸阈值驱动侧边栏折叠，不使用 100vh（透明无框窗下不可靠），一律 100% / flex 撑满。
+ * 3) 组件内部配 tokens：--live-side-w / --live-rail-w / --live-gap，窄窗下由媒体查询整体收紧。
+ * 4) 覆盖 styles.css 既有 live 规则时统一用 `.live-root.xxx` 双类选择器提升特异性
+ *    （本文件在 styles.css 之前注入，单类选择器会被后者覆盖）。
+ */
+
+/* —— 布局令牌（可随窗口尺寸整体收紧） —— */
+.live-shell {
+  --live-side-w: 224px;
+  --live-rail-w: 52px;
+  --live-gap: 6px;
+  --live-pad: 8px;
+}
+
+/* ============================================================ */
+/* 一、根容器：侧边栏 | 主内容                                    */
+/* ============================================================ */
+
+/* 双类提权：把原 column 布局改为 row（侧边栏与主内容左右并排） */
+.live-root.live-shell {
+  position: relative;
+  flex-direction: row;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.live-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ============================================================ */
+/* 二、侧边栏                                                    */
+/* ============================================================ */
+
+.live-side {
+  flex: 0 0 var(--live-side-w);
+  width: var(--live-side-w);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-2);
+  border-right: 1px solid var(--hairline);
+  overflow: hidden;
+}
+
+.live-shell[data-collapsed='true'] .live-side {
+  flex-basis: var(--live-rail-w);
+  width: var(--live-rail-w);
+}
+
+/* 侧边栏内所有可交互元素显式 no-drag：避免继承拖拽区后吞掉点击 */
+.live-side button,
+.live-side input {
+  -webkit-app-region: no-drag;
+}
+
+/* —— 顶部品牌区（同时是窗口拖拽区） —— */
+.live-side-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  padding: 9px var(--live-pad);
+  border-bottom: 1px solid var(--hairline);
+}
+.live-side-brand {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+}
+.live-side-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-side-fold {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--r-chip);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-2) var(--ease);
+}
+.live-side-fold:hover {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+/* 收起态箭头转向，暗示「点这里展开」 */
+.live-side-fold[data-collapsed='true'] {
+  transform: rotate(180deg);
+}
+
+/* —— 新建会话（主行动） —— */
+.live-side-new {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  margin: var(--live-gap) var(--live-gap) 0;
+  padding: 7px var(--live-pad);
+  border: 1px solid transparent;
+  border-radius: var(--r-chip);
+  background: var(--accent-wash);
+  color: var(--accent-2);
+  font-size: var(--fs-3);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.live-side-new:hover {
+  border-color: var(--accent);
+}
+.live-side-new-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* —— 搜索 —— */
+.live-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  margin: var(--live-gap) var(--live-gap) 2px;
+  padding: 5px var(--live-pad);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  color: var(--text-3);
+  transition: border-color var(--dur-1) var(--ease);
+}
+.live-search:focus-within {
+  border-color: var(--accent);
+}
+.live-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: var(--fs-3);
+  color: var(--text-1);
+}
+.live-search-input::placeholder {
+  color: var(--text-3);
+}
+.live-search-btn {
+  justify-content: center;
+  cursor: pointer;
+}
+.live-search-btn:hover {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+
+/* —— V1.6.1 浮层展开：窗口太窄时侧栏盖在主区之上，而不是挤扁主区 ——
+ * 之前 420px 窗口下「展开侧边栏」按钮点击无效（强制收窄盖过用户操作），
+ * 现在展开永远生效：宽度不足就走这条浮层分支，配 .live-scrim 点遮罩收起。 */
+.live-shell[data-overlay='true'] .live-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  flex-basis: auto;
+  width: min(var(--live-side-w), calc(100% - 80px));
+  box-shadow: var(--shadow-win);
+}
+
+/* 遮罩：压暗主区，点击即收起侧栏（键盘流还有 ESC / 折叠箭头） */
+.live-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: var(--scrim);
+  -webkit-app-region: no-drag;
+  animation: live-scrim-in var(--dur-1) var(--ease);
+}
+@keyframes live-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* —— 收起态只留「品牌 + 展开箭头 + 新对话 + 设置」——
+ * 面板入口、置顶 / 划词 / 深浅色开关在 52px 窄轨里会被压成一排难以分辨的小图标
+ * （划词监听的放大镜还和搜索长得一模一样），全部收纳到展开后的侧栏里。 */
+.live-shell[data-collapsed='true'] .live-side-panels,
+.live-shell[data-collapsed='true'] .live-sw {
+  display: none;
+}
+
+ /* —— 会话列表 —— */
+.live-side-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--live-gap);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overscroll-behavior: contain;
+}
+.live-side-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.live-side-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.live-side-scroll::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border-radius: 999px;
+}
+.live-side-group {
+  flex: none;
+  padding: 6px var(--live-pad) 2px;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.live-side-empty {
+  flex: none;
+  padding: 10px var(--live-pad);
+  font-size: var(--fs-3);
+  color: var(--text-3);
+}
+
+.live-row {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  padding: 6px var(--live-pad);
+  border-radius: var(--r-chip);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.live-row:hover {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+.live-row[data-active='true'] {
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+/* 当前项左侧一道主色竖条：与会话高亮形成稳定层级 */
+.live-row[data-active='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.live-row-ico {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  font-weight: 600;
+}
+.live-row[data-active='true'] .live-row-ico {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.live-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.live-row-title {
+  font-size: var(--fs-3);
+  line-height: 1.35;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-row-meta {
+  font-size: var(--fs-1);
+  line-height: 1.3;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-row-act {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+.live-row:hover .live-row-act,
+.live-row:focus-within .live-row-act {
+  opacity: 1;
+}
+.live-row-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.live-row-btn:hover {
+  background: var(--surface);
+  color: var(--text-1);
+}
+.live-row-on {
+  color: var(--accent);
+}
+.live-row-danger:hover {
+  color: var(--danger);
+}
+
+/* —— 底部收纳区 —— */
+.live-side-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--live-gap);
+  border-top: 1px solid var(--hairline);
+}
+.live-side-panels {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+.live-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 4px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+.live-chip:hover {
+  color: var(--text-1);
+  border-color: var(--hairline-strong);
+}
+.live-chip[data-on='true'] {
+  background: var(--accent-wash);
+  border-color: transparent;
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+/* 常用配置开关：图标 + 标签 + 轨道，整行可点 */
+.live-sw {
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  width: 100%;
+  padding: 5px var(--live-pad);
+  border: none;
+  border-radius: var(--r-chip);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.live-sw:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+.live-sw:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.live-sw-ico {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+}
+.live-sw[data-on='true'] .live-sw-ico {
+  color: var(--accent);
+}
+/* 月亮 glyph（纯 CSS，无外部资源）：深色模式开关的图标 */
+.live-sw-moon {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 3px -3px 0 0 currentColor inset;
+  opacity: 0.9;
+}
+.live-sw-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-3);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-sw-track {
+  flex: none;
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid var(--hairline);
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
+}
+.live-sw[data-on='true'] .live-sw-track {
+  background: var(--accent);
+  border-color: transparent;
+}
+.live-sw-dot {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-ball);
+  transition: transform var(--dur-2) var(--ease);
+}
+.live-sw[data-on='true'] .live-sw-dot {
+  transform: translateX(12px);
+}
+
+/* 设置入口：收纳在侧边栏底部的主入口 */
+.live-side-settings {
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  width: 100%;
+  margin-top: 2px;
+  padding: 7px var(--live-pad);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  color: var(--text-1);
+  font-size: var(--fs-3);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.live-side-settings:hover {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+.live-side-settings-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* V1.8.2 常驻 AI 连接状态点：与 .live-side-settings 同款收纳区按钮，左侧状态灯换成色点 */
+.live-ai {
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  width: 100%;
+  margin-top: 2px;
+  padding: 7px var(--live-pad);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.live-ai:hover {
+  border-color: var(--accent);
+  color: var(--text-1);
+}
+.live-ai-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 3px rgba(23, 24, 28, 0.06);
+  transition: background var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+.live-ai[data-state='ready'] .live-ai-dot { background: var(--accent); }
+.live-ai[data-state='ok'] .live-ai-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(46, 160, 67, 0.16);
+}
+.live-ai[data-state='error'] .live-ai-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px rgba(224, 49, 49, 0.16);
+}
+.live-ai-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-side-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--live-gap);
+  padding: 5px var(--live-pad);
+  border-radius: var(--r-chip);
+  background: var(--surface-3);
+}
+.live-side-undo-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-2);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-side-undo-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-2);
+  cursor: pointer;
+  padding: 0;
+}
+.live-side-undo-btn:hover {
+  color: var(--accent-2);
+}
+
+/* —— 窄轨态：只留图标，文字 / 分组 / 面板入口隐藏 —— */
+.live-shell[data-collapsed='true'] .live-side-name,
+.live-shell[data-collapsed='true'] .live-side-new-label,
+.live-shell[data-collapsed='true'] .live-row-main,
+.live-shell[data-collapsed='true'] .live-side-group,
+.live-shell[data-collapsed='true'] .live-side-panels,
+.live-shell[data-collapsed='true'] .live-sw-label,
+.live-shell[data-collapsed='true'] .live-sw-track,
+.live-shell[data-collapsed='true'] .live-side-settings-label,
+.live-shell[data-collapsed='true'] .live-ai-label,
+.live-shell[data-collapsed='true'] .live-side-undo-text {
+  display: none;
+}
+.live-shell[data-collapsed='true'] .live-side-head {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+}
+.live-shell[data-collapsed='true'] .live-side-new,
+.live-shell[data-collapsed='true'] .live-sw,
+.live-shell[data-collapsed='true'] .live-side-settings {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.live-shell[data-collapsed='true'] .live-row {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.live-shell[data-collapsed='true'] .live-row-act {
+  display: none;
+}
+.live-shell[data-collapsed='true'] .live-side-undo {
+  justify-content: center;
+}
+
+/* ============================================================ */
+/* 三、缩放热区（右下角）                                          */
+/* ============================================================ */
+
+.live-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  z-index: 40;
+  cursor: nwse-resize;
+  -webkit-app-region: no-drag;
+  touch-action: none;
+}
+.live-grip::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--hairline-strong);
+  border-bottom: 2px solid var(--hairline-strong);
+  border-bottom-right-radius: 3px;
+  transition: border-color var(--dur-1) var(--ease);
+}
+.live-grip:hover::after,
+.live-shell[data-resizing='true'] .live-grip::after {
+  border-color: var(--accent);
+}
+
+/* 拖动中：禁用选中与内容交互，避免误触会话 / 输入框 */
+.live-shell[data-resizing='true'] {
+  user-select: none;
+}
+.live-shell[data-resizing='true'] .live-body,
+.live-shell[data-resizing='true'] .composer,
+.live-shell[data-resizing='true'] .live-side-scroll {
+  pointer-events: none;
+}
+
+.live-size-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 41;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  font-size: var(--fs-2);
+  color: var(--text-2);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ============================================================ */
+/* 四、分辨率 / DPI 适配                                          */
+/* 说明：CSS px 即 DIP，系统缩放由 Chromium 自动换算；             */
+/* 这里只针对「窗口被拖小 / 屏小」两种情况收紧间距与字号。          */
+/* ============================================================ */
+
+@media (max-width: 560px) {
+  .live-shell {
+    --live-side-w: 196px;
+    --live-gap: 5px;
+    --live-pad: 6px;
+  }
+}
+
+@media (max-height: 560px) {
+  .live-shell {
+    --live-gap: 4px;
+  }
+  .live-side-head {
+    padding: 6px var(--live-pad);
+  }
+  .live-side-foot {
+    padding: 4px;
+  }
+}
+
+/* 低 DPI / 大缩放场景：文字不小于 11px，避免挤压到不可读 */
+@media (max-resolution: 1x) {
+  .live-row-title {
+    font-size: var(--fs-4);
+  }
+}
+
+/* 减少动态效果：开关 / 箭头仅保留必要的状态切换 */
+@media (prefers-reduced-motion: reduce) {
+  .live-side-fold,
+  .live-sw-track,
+  .live-sw-dot,
+  .live-row,
+  .live-row-act {
+    transition: none;
+  }
+}

@@ -1,0 +1,509 @@
+/**
+ * SchedulePanel.css（课表区块样式）
+ * 纪律：颜色 / 圆角 / 阴影 / 过渡时长一律引用 styles.css 的 token，禁止硬编码。
+ * 类名统一 sched- 前缀，避免与既有样式冲突（开关复用 styles.css 的 .switch）。
+ * 字号沿用设置页既有口径（13 / 12 / 11px），与时间轴信息密度对齐。
+ *
+ * V2.0（课表面板改为纯只读）：
+ * - 时间轴视觉层级：当前节（洗色背景 + 左侧 accent 边 + 实色环）> 下一节（描边 + 「即将」标）> 未来（浅底）> 已讲（静音）。
+ * - 顶栏 now/next 预览条：态点 + 一句话，一眼可读。
+ * - 空态（今天没课）：内联 SVG 做安静占位，不新增图片资源。
+ * - **新增**「未检测到 ClassIsland」引导态：读不到课表时的主要画面，比空态更强调（warn 色描边）。
+ * - **删除**课表编辑器 / 周模板铺开 / 截图识别三块的全部样式——面板不再有任何输入控件。
+ */
+.sched-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sched-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sched-title {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.sched-note {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+
+/* V1.12 课表来源徽标：告诉老师「现在这份课表是从哪儿来的」 */
+.sched-source {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.sched-source[data-source='classisland'] {
+  color: var(--accent);
+  border-color: var(--hairline-strong);
+}
+
+/* V1.12 提示行：「今天被调课了」/「实时读取失败，暂时用已导入的课表」 */
+.sched-notice {
+  margin: 0 0 8px;
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--warn);
+}
+
+/* ============================================================
+ * 零、顶栏 now/next 预览条（始终在面板顶部，一眼可读）
+ * ============================================================ */
+.sched-nowbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.sched-nowbar[data-phase='on-class'] {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
+.sched-nowbar-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.sched-nowbar[data-phase='on-class'] .sched-nowbar-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+.sched-nowbar[data-phase='breaking'] .sched-nowbar-dot {
+  background: var(--accent-2);
+}
+
+.sched-nowbar[data-phase='after-school'] .sched-nowbar-dot {
+  background: var(--ok);
+}
+
+.sched-nowbar-main {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sched-nowbar[data-phase='on-class'] .sched-nowbar-main {
+  color: var(--accent-2);
+}
+
+.sched-nowbar-next {
+  font-size: var(--fs-3);
+  color: var(--accent-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sched-nowbar-sep {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* ============================================================
+ * 一、「未检测到 ClassIsland」引导态（V2.0）
+ *
+ * 这是「AiBAR 不做课表」之后最重要的一个画面：读不到课表时它替代整块时间轴。
+ * 用 warn 色描边而不是静音灰——它不是「没内容」，而是「有事要老师去做」。
+ * ============================================================ */
+.sched-missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--warn);
+  border-radius: var(--r-chip);
+  background: var(--status-warn-bg);
+}
+
+.sched-missing-glyph {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  stroke: var(--warn);
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sched-missing-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sched-missing-title {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.sched-missing-sub {
+  font-size: var(--fs-3);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+/* ============================================================
+ * 二、空态 / 无课态（内联 SVG，安静占位，不新增图片资源）
+ * ============================================================ */
+.sched-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+}
+
+.sched-empty-glyph {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  stroke: var(--text-3);
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sched-empty-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sched-empty-title {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.sched-empty-sub {
+  font-size: var(--fs-3);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* ============================================================
+ * 三、今日课表时间轴（只读）
+ * ============================================================ */
+.sched-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sched-axis-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sched-axis {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  height: 30px;
+}
+
+.sched-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 4px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  cursor: pointer;
+  transition: box-shadow var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.sched-node-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sched-node-tag {
+  flex: none;
+  font-size: var(--fs-1);
+  padding: 0 4px;
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  color: var(--accent-2);
+  border: 1px solid var(--accent);
+}
+
+/* 已讲：灰化降饱和 + 划过感，读作「已经过去了」 */
+.sched-done {
+  background: var(--surface-3);
+  color: var(--text-3);
+  opacity: 0.7;
+  filter: saturate(0.3);
+}
+.sched-done .sched-node-text {
+  text-decoration: line-through;
+}
+
+/* 正在讲：洗色背景 + 左侧 accent 边 + 实色环 + 轻微脉冲，读作「现在就是这节」 */
+.sched-current {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  border-left: 3px solid var(--accent);
+  color: var(--accent-2);
+  font-weight: 700;
+  box-shadow: 0 0 0 1px var(--accent);
+  animation: schedPulse 2400ms var(--ease) infinite;
+}
+@keyframes schedPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
+/* 下一节：描边 + 左侧 accent 边（无填充，比当前轻一档），读作「还没上，但要准备了」 */
+.sched-next {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-left: 3px solid var(--accent);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+/* 未来：浅底 */
+.sched-upcoming {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.sched-node:hover {
+  border-color: var(--hairline-strong);
+}
+
+.sched-node-active {
+  box-shadow: var(--shadow-menu);
+  border-color: var(--accent-2);
+}
+
+/* 当前时间指示线：细而克制，不抢节点 */
+.sched-now {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-1);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.sched-axis-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+
+.sched-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--accent-wash);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  padding: 6px 10px;
+}
+
+.sched-detail-title {
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.sched-detail-meta {
+  font-size: var(--fs-2);
+  color: var(--text-2);
+  word-break: break-word;
+}
+
+.sched-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sched-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+
+.sched-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--hairline-strong);
+}
+.sched-swatch.sched-done {
+  background: var(--surface-3);
+}
+.sched-swatch.sched-current {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+.sched-swatch.sched-next {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+.sched-swatch.sched-upcoming {
+  background: var(--surface-2);
+}
+
+/* ============================================================
+ * 四、面板底部：启用课表开关 + 作息来源（只读）
+ *
+ * 面板里只剩这两个控件：开关控制「用不用课表」，来源行说明「这次读的是哪份作息」。
+ * 课表内容本身没有编辑入口——改课表请去 ClassIsland。
+ * ============================================================ */
+.sched-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 10px;
+}
+
+.sched-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sched-field-label {
+  font-size: var(--fs-4);
+  color: var(--text-1);
+}
+
+/*
+ * 作息来源那一行：讲清「这次显示的是 ClassIsland 的哪一份作息」。
+ * 它是本行最重要的一句话——老师判断「时间对不对」全靠它，
+ * 所以名字用主文本色，说明用弱化色，右侧是「重新读取」。
+ */
+.sched-src {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+}
+
+.sched-src-name {
+  font-size: var(--fs-2);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.sched-src-meta {
+  flex: 1 1 220px;
+  font-size: var(--fs-2);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
+/* ============================================================
+ * 五、按钮（面板里只剩「重新读取」一种，走幽灵语气）
+ * ============================================================ */
+.sched-add {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-3);
+  padding: 5px 12px;
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.sched-add:hover {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+
+.sched-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sched-add:disabled:hover {
+  background: var(--surface-2);
+  border-color: var(--hairline-strong);
+  color: var(--text-1);
+}
+
+.sched-add-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-3);
+}
+
+.sched-add-ghost:hover {
+  background: var(--surface-3);
+  border-color: var(--hairline);
+  color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sched-current {
+    animation: none !important;
+  }
+}

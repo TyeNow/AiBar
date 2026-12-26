@@ -1,0 +1,84 @@
+/**
+ * HistoryDrawer.css（本轮新增：「最近删除」分区）
+ *
+ * 只新增 `.hist-recycle-*` / `.hist-caret` 这一小组类，**不改** styles.css 里既有的
+ * `.hist-*` 规则（styles.css 本轮不归我改）。颜色与间距全部走既有令牌，
+ * 所以深浅色 / 三套配色 / 高对比度 / 字号缩放都自动跟着走。
+ */
+
+/* 分区外壳：贴在会话列表与底部撤销条之间，自身可滚动、不抢列表的高度 */
+.hist-recycle {
+  flex: none;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+  max-height: 42%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 分区标题行：整行可点（折叠开关），不是只有小三角能点 */
+.hist-recycle-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 9px 12px 7px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text-3);
+  font-size: var(--fs-2);
+}
+.hist-recycle-head:hover { background: var(--surface-2); }
+.hist-recycle-title { font-weight: 600; color: var(--text-2); }
+.hist-recycle-hint {
+  margin-left: auto;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 折叠三角：用旋转而不是换字符，展开/收起时眼睛不用重新找位置 */
+.hist-caret {
+  display: inline-block;
+  width: 10px;
+  color: var(--text-3);
+  transition: transform var(--dur-1) var(--ease);
+}
+.hist-caret-on { transform: rotate(90deg); }
+
+.hist-recycle-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+/* 单行：与既有 .hist-row 同一套视觉语言，但整体略淡（它们是「已删除」的） */
+.hist-recycle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--r-chip);
+}
+.hist-recycle-row:hover { background: var(--surface-2); }
+.hist-recycle-row .hist-row-title { color: var(--text-2); }
+
+/* 即将被清理的记录：左侧一道细提示条，不用红色（不是错误，只是时间到了） */
+.hist-recycle-row-soon { box-shadow: inset 2px 0 0 var(--accent); }
+
+/* 空态 / 不可用 / 读取失败三种说明文字 */
+.hist-recycle-note {
+  padding: 4px 10px 10px;
+  font-size: var(--fs-2);
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.hist-recycle-note-error { color: var(--danger); }

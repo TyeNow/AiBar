@@ -1,0 +1,442 @@
+/**
+ * LabWindow.css —— Valpha-fix5 3D 实验台。
+ *
+ * 这是唯一一个有原生边框、可拖大、长时间停留的工作窗口，所以配色与其余透明浮层
+ * 刻意不同：深色工作台 + 三栏（实验清单 / 画布 / 参数），保证 1100×720 下三块都够用，
+ * 缩到 760×520 时靠 min-width + overflow 保住画布和参数，不会挤成一团。
+ */
+
+.lab-root {
+  --lab-bg: #0a1020;
+  --lab-panel: #111c30;
+  --lab-panel-2: #16233a;
+  --lab-border: #22344f;
+  --lab-text: #e8f1ff;
+  --lab-muted: #8ea4c4;
+  --lab-cyan: #4fd1c5;
+  --lab-blue: #6aa9ff;
+  --lab-amber: #ffc46b;
+  --lab-rose: #ff7a90;
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--lab-bg);
+  color: var(--lab-text);
+  font-family: 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ---------- 顶栏 ---------- */
+.lab-header {
+  flex: 0 0 62px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--lab-border);
+  background: linear-gradient(180deg, #14213a 0%, #0e1729 100%);
+}
+.lab-brand { display: flex; align-items: center; gap: 10px; min-width: 216px; }
+.lab-logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--lab-cyan), var(--lab-blue));
+  color: #06121f;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: -0.5px;
+}
+.lab-title { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
+.lab-subtitle { font-size: 10.5px; color: var(--lab-muted); margin-top: 2px; }
+.lab-current { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.lab-current strong { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-subject {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #06121f;
+  background: var(--lab-cyan);
+}
+.lab-subject-physics { background: var(--lab-blue); }
+.lab-subject-chemistry { background: var(--lab-amber); }
+.lab-subject-biology { background: #8ce99a; }
+.lab-source {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  border: 1px solid var(--lab-border);
+  color: var(--lab-muted);
+}
+.lab-source-ai { color: var(--lab-amber); border-color: rgba(255, 196, 107, 0.5); }
+.lab-header-actions { flex: 0 0 auto; }
+
+.lab-btn {
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--lab-border);
+  background: var(--lab-panel-2);
+  color: var(--lab-text);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  font-family: inherit;
+}
+.lab-btn:hover:not(:disabled) { background: #1e3050; border-color: var(--lab-blue); }
+.lab-btn:disabled { opacity: 0.55; cursor: wait; }
+.lab-btn-ai { border-color: rgba(79, 209, 197, 0.55); color: var(--lab-cyan); }
+.lab-chip {
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--lab-border);
+  background: transparent;
+  color: var(--lab-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.lab-chip:hover { color: var(--lab-text); border-color: var(--lab-blue); }
+.lab-chip.is-on { background: rgba(106, 169, 255, 0.18); border-color: var(--lab-blue); color: #cfe1ff; }
+
+/* ---------- 说明条 ---------- */
+.lab-note {
+  flex: 0 0 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 11px;
+  color: var(--lab-muted);
+  background: #0d1729;
+  border-bottom: 1px solid var(--lab-border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lab-note-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--lab-cyan); }
+.lab-note-subject { margin-left: auto; flex: 0 0 auto; color: var(--lab-cyan); }
+
+/* ---------- 三栏 ---------- */
+.lab-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 190px minmax(320px, 1fr) 244px;
+}
+.lab-list, .lab-params {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--lab-panel);
+}
+.lab-list { border-right: 1px solid var(--lab-border); padding: 10px 8px; }
+.lab-params { border-left: 1px solid var(--lab-border); padding: 12px 12px 20px; }
+.lab-list::-webkit-scrollbar, .lab-params::-webkit-scrollbar { width: 7px; }
+.lab-list::-webkit-scrollbar-thumb, .lab-params::-webkit-scrollbar-thumb { background: #2b3f5e; border-radius: 4px; }
+.lab-list-title { font-size: 10.5px; color: var(--lab-muted); padding: 2px 6px 8px; letter-spacing: 0.4px; }
+.lab-group { margin-bottom: 10px; }
+.lab-group-label {
+  font-size: 10px;
+  color: var(--lab-cyan);
+  padding: 4px 6px;
+  letter-spacing: 1px;
+  border-bottom: 1px dashed var(--lab-border);
+  margin-bottom: 5px;
+}
+.lab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 8px;
+  margin-bottom: 3px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lab-text);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.lab-item:hover { background: var(--lab-panel-2); }
+.lab-item.is-active { background: rgba(79, 209, 197, 0.13); border-color: rgba(79, 209, 197, 0.55); }
+.lab-item-title { font-size: 12px; font-weight: 600; }
+.lab-item-sub { font-size: 10px; color: var(--lab-muted); }
+
+/* ---------- 画布 ---------- */
+.lab-stage-wrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lab-stage { position: relative; flex: 1 1 auto; min-height: 0; background: #0a1020; }
+.lab-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.lab-canvas:active { cursor: grabbing; }
+.lab-hud {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 172px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(106, 169, 255, 0.28);
+  background: rgba(10, 18, 34, 0.82);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.lab-hud-title { font-size: 10px; color: var(--lab-cyan); letter-spacing: 1px; margin-bottom: 6px; }
+.lab-hud-empty { font-size: 11px; color: var(--lab-muted); }
+.lab-hud-row { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; line-height: 1.75; }
+.lab-hud-row span { color: var(--lab-muted); }
+.lab-hud-row b { color: #fff; font-variant-numeric: tabular-nums; font-weight: 600; }
+.lab-hud-time { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--lab-border); font-size: 10.5px; color: var(--lab-amber); font-variant-numeric: tabular-nums; }
+.lab-hint-float {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  font-size: 10.5px;
+  color: rgba(200, 216, 240, 0.72);
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+.lab-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(10, 16, 32, 0.94);
+}
+.lab-error strong { color: var(--lab-rose); font-size: 16px; }
+.lab-error p { margin: 0; max-width: 460px; line-height: 1.7; color: var(--lab-text); }
+.lab-error-hint { font-size: 11px !important; color: var(--lab-muted) !important; }
+
+/* ---------- 工具条（窄窗自动换行，不裁按钮）---------- */
+.lab-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--lab-border);
+  background: var(--lab-panel);
+}
+.lab-tool-sep { width: 1px; height: 16px; background: var(--lab-border); margin: 0 3px; }
+.lab-tool-label { font-size: 10.5px; color: var(--lab-muted); margin-right: 2px; }
+
+/* ---------- 参数区 ---------- */
+.lab-params-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; letter-spacing: 0.5px; }
+.lab-brief { font-size: 11px; line-height: 1.65; color: var(--lab-muted); margin: 0 0 12px; }
+.lab-param { margin-bottom: 13px; }
+.lab-param-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 5px; }
+.lab-param-head label { font-size: 11.5px; color: #d6e4fa; }
+.lab-param-value { font-size: 11px; color: var(--lab-amber); font-variant-numeric: tabular-nums; }
+.lab-range { width: 100%; height: 4px; accent-color: var(--lab-cyan); cursor: pointer; }
+.lab-select {
+  width: 100%;
+  padding: 5px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--lab-border);
+  background: var(--lab-panel-2);
+  color: var(--lab-text);
+  font-size: 11px;
+  font-family: inherit;
+}
+.lab-param-range { font-size: 9.5px; color: #6d84a6; margin-top: 3px; }
+.lab-principle, .lab-teach {
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: var(--lab-panel-2);
+  border-left: 2px solid var(--lab-cyan);
+}
+.lab-teach { border-left-color: var(--lab-amber); }
+.lab-principle-label { font-size: 10px; color: var(--lab-cyan); letter-spacing: 0.6px; margin-bottom: 4px; }
+.lab-teach .lab-principle-label { color: var(--lab-amber); }
+.lab-principle-text { font-size: 10.8px; line-height: 1.6; color: #cbd9ef; word-break: break-word; }
+.lab-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 10px; color: var(--lab-muted); }
+.lab-legend span { display: flex; align-items: center; gap: 4px; }
+.lab-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+.lab-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: rgba(22, 35, 58, 0.96);
+  border: 1px solid var(--lab-cyan);
+  color: var(--lab-text);
+  font-size: 11.5px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+  max-width: 70%;
+  text-align: center;
+}
+
+/* ============================================================
+   Valpha-fix8：实验台 = 右侧边栏
+   ------------------------------------------------------------
+   这一层全部是"窗口不再是原生大窗"之后必须补的东西：
+   - 无边框透明窗口要自己画圆角 / 边框 / 阴影，否则四角是方的、边缘全靠猜；
+   - 拖动只能靠 `-webkit-app-region`，而且要精确到"标题带可拖、按钮不可拖"；
+   - 448 宽放不下三栏，所以窄于 900 时整体切成单列（画布在上、参数在下、实验列表沉底）。
+   ============================================================ */
+
+.lab-root {
+  position: relative;
+  border-radius: 18px;
+  border: 1px solid rgba(120, 160, 220, 0.22);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.4);
+  background: rgba(10, 16, 32, 0.965);
+  backdrop-filter: blur(20px) saturate(1.15);
+}
+
+/* 顶部拖动带：只占最上面 12px，避免老师想点标题时变成拖窗口 */
+.lab-dragbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  display: grid;
+  place-items: center;
+  -webkit-app-region: drag;
+  z-index: 40;
+}
+.lab-grip {
+  width: 44px;
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: rgba(180, 205, 240, 0.22);
+  transition: background 0.15s;
+}
+.lab-dragbar:hover .lab-grip { background: rgba(180, 205, 240, 0.45); }
+
+.lab-header { -webkit-app-region: drag; padding-top: 14px; }
+.lab-header button,
+.lab-toolbar button,
+.lab-params,
+.lab-list,
+.lab-range,
+.lab-select,
+.lab-canvas {
+  -webkit-app-region: no-drag;
+}
+
+.lab-close {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-left: 2px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--lab-muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.lab-close:hover { background: rgba(255, 122, 144, 0.16); color: var(--lab-rose); }
+
+/* 顶栏在窄栏下换行：品牌 + 动作在上，当前实验标题单独一行 */
+@media (max-width: 899px) {
+  .lab-header {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 14px 14px 9px;
+  }
+  .lab-brand { min-width: 0; flex: 1 1 auto; }
+  .lab-subtitle { display: none; }
+  .lab-header-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .lab-current {
+    order: 5;
+    flex: 1 0 100%;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .lab-current strong { font-size: 12.5px; }
+
+  /* 单列：画布 → 工具条 → 参数（可滚）→ 实验列表（横向 chips） */
+  .lab-main {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
+  }
+  .lab-stage-wrap {
+    flex: 1 1 auto;
+    min-height: 220px;
+    order: 1;
+  }
+  .lab-stage { min-height: 220px; }
+  .lab-toolbar { order: 2; }
+  .lab-params {
+    order: 3;
+    flex: 0 0 auto;
+    max-height: 38%;
+    border-left: none;
+    border-top: 1px solid var(--lab-border);
+    padding: 10px 12px 14px;
+  }
+  .lab-params-title { margin-bottom: 4px; }
+  .lab-brief { margin-bottom: 9px; }
+  .lab-list {
+    order: 4;
+    flex: 0 0 auto;
+    max-height: 84px;
+    display: flex;
+    gap: 6px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-top: 1px solid var(--lab-border);
+  }
+  .lab-list-title { display: none; }
+  .lab-group {
+    display: contents;
+  }
+  .lab-group-label { display: none; }
+  .lab-item {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 92px;
+    margin-bottom: 0;
+    padding: 6px 9px;
+    border-color: var(--lab-border);
+    background: var(--lab-panel-2);
+    white-space: nowrap;
+  }
+  .lab-item-title { font-size: 11.5px; }
+  .lab-item-sub { font-size: 9.5px; }
+
+  .lab-hud { width: 150px; top: 8px; right: 8px; padding: 7px 8px; }
+  .lab-hint-float { display: none; }
+  .lab-toast { max-width: 88%; bottom: 14px; }
+}
+
+/* 更窄（380 附近）：把工具条的标签字也收掉，只留按钮 */
+@media (max-width: 430px) {
+  .lab-tool-label { display: none; }
+  .lab-hud { width: 132px; font-size: 10px; }
+  .lab-btn { padding: 5px 8px; font-size: 11px; }
+}
+
+/* 拖宽到 900 以上：恢复三栏，老师想精修时不用换窗口 */
+@media (min-width: 900px) {
+  .lab-main { grid-template-columns: 186px minmax(300px, 1fr) 252px; }
+  .lab-brief { max-height: none; }
+}

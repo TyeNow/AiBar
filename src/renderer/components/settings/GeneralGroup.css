@@ -1,0 +1,100 @@
+/**
+ * GeneralGroup.css（本轮新增：恢复备份的预览卡与清单）
+ *
+ * 为什么新开一个文件而不是加进 SettingsWindow.css / styles.css：那些文件本轮不归我改。
+ * 这个文件只服务于 GeneralGroup 自己新增的三块 DOM：
+ *   .backup-restore-list / .backup-restore-row —— 可恢复备份清单
+ *   .backup-preview*                          —— 恢复前预览卡
+ *   .backup-confirm*                          —— 导入前二次确认
+ * 颜色、间距、圆角全部取既有令牌，深浅色 / 三套配色 / 高对比度 / 字号缩放自动跟随。
+ */
+
+/* —— 可恢复备份清单 —— */
+.backup-restore-list {
+  list-style: none;
+  margin: 6px 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.backup-restore-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+}
+.backup-restore-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.backup-restore-time {
+  font-size: var(--fs-4);
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.backup-restore-meta {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* —— 恢复前预览卡 —— */
+.backup-preview {
+  margin: 8px 0 4px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-card);
+  background: var(--accent-wash);
+}
+.backup-preview-head {
+  margin: 0 0 8px;
+  font-size: var(--fs-4);
+  color: var(--text-1);
+  line-height: 1.5;
+}
+.backup-preview-fields {
+  margin: 0 0 8px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font-size: var(--fs-3);
+}
+.backup-preview-field {
+  display: contents;
+}
+.backup-preview-field dt {
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.backup-preview-field dd {
+  margin: 0;
+  color: var(--text-1);
+  word-break: break-all;
+}
+.backup-preview-warn {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* —— 导入前二次确认 —— */
+.backup-confirm {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+}
+.backup-confirm-text {
+  margin: 0 0 8px;
+  font-size: var(--fs-3);
+  line-height: 1.6;
+  color: var(--text-1);
+}

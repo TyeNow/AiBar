@@ -1,0 +1,121 @@
+/* CommandPalette.css（V1.2）：Spotlight 式快捷指令面板浮层样式。
+   色值 / 圆角 / 阴影 / 动效时长全部取自 styles.css 令牌（--surface / --text-* / --hairline /
+   --accent* / --r-window / --r-chip / --shadow-menu / --dur-* / --ease），规则内不硬编码；
+   仅遮罩沿用 styles.css 中 .ss-overlay 的既有观感（全局无遮罩令牌，故与之一致）。
+   字号：styles.css 未提供字阶令牌，此处在 .cp-overlay 上统一声明局部字阶
+   （对齐应用既有 15 / 13 / 12 / 11px），规则内一律 var() 引用。 */
+
+.cp-overlay {
+  /* 局部字阶令牌：面板内字号的唯一来源 */
+  --cp-fs-input: 15px;
+  --cp-fs-label: 13px;
+  --cp-fs-sub: 12px;
+  --cp-fs-hint: 11px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: rgba(16, 17, 20, 0.32); /* 与 .ss-overlay 一致的遮罩观感 */
+  animation: cp-fade var(--dur-2) var(--ease);
+}
+@keyframes cp-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.cp-panel {
+  width: min(560px, 92vw);
+  max-height: 64vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-menu);
+  overflow: hidden;
+  animation: cp-pop var(--dur-2) var(--ease);
+}
+@keyframes cp-pop {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.cp-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-3);
+}
+.cp-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--cp-fs-input);
+}
+.cp-input::placeholder { color: var(--text-3); }
+
+.cp-subhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+.cp-back {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--cp-fs-sub);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--r-chip);
+}
+.cp-back:hover { background: var(--surface-3); color: var(--text-1); }
+.cp-subtitle { font-size: var(--cp-fs-sub); color: var(--text-3); }
+
+.cp-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+}
+.cp-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  color: var(--text-1);
+  user-select: none;
+}
+.cp-item:hover { background: var(--surface-2); }
+.cp-active { background: var(--accent-wash); }
+.cp-active .cp-item-label { color: var(--accent-2); }
+.cp-current .cp-item-label { color: var(--accent-2); font-weight: 600; }
+.cp-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2);
+  flex: none;
+}
+.cp-active .cp-item-icon { color: var(--accent); }
+.cp-item-label { flex: 1; min-width: 0; font-size: var(--cp-fs-label); }
+.cp-item-hint { font-size: var(--cp-fs-hint); color: var(--text-3); flex: none; }
+.cp-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-3);
+  font-size: var(--cp-fs-sub);
+}

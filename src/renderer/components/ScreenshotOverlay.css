@@ -1,0 +1,6 @@
+/* ScreenshotOverlay.css：OCR 开关高亮（不改动全局 styles.css） */
+.ss-btn.ss-on {
+  background: var(--surface-3);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}

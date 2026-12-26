@@ -1,0 +1,144 @@
+/**
+ * BoardWindow.css（V1.7 大屏通知条样式）
+ * 纪律：颜色 / 圆角 / 阴影 / 动效时长一律引用 styles.css 的 token，禁止硬编码。
+ * 窗体本身透明（由主进程按回报高度裁剪），这里只负责卡片外观；容器不铺底色，
+ * 保证空白处不拦截大屏上的点击。
+ *
+ * 唯一例外：大屏字号。styles.css 未提供字号令牌，而大屏要「后排看得清」，
+ * 故按需求给定区间取 标题 21px / 正文 15.5px（需求口径 20–22 / 15–16）。
+ */
+.board-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+/* 高度回报的测量对象：内边距落在它身上，scrollHeight 才等于「内容 + 边距」 */
+.board-box {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+}
+
+.board-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-left: 5px solid var(--accent);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-win);
+  color: var(--text-1);
+  animation: board-in var(--dur-2) var(--ease) both;
+}
+
+@keyframes board-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes board-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.board-leave {
+  animation: board-out var(--dur-2) var(--ease) both;
+}
+
+/* —— 三种语气：info 常规（主色边）/ warn 提醒 / urgent 紧急（更重） —— */
+.board-info {
+  border-left-color: var(--accent);
+}
+.board-warn {
+  border-left-color: var(--warn);
+}
+.board-urgent {
+  border-left-color: var(--danger);
+  border-color: var(--danger);
+  /* 紧急：在既有窗口阴影之上再叠一层菜单阴影（不新增硬编码阴影，只是更强） */
+  box-shadow: var(--shadow-win), var(--shadow-menu);
+}
+
+.board-badge {
+  flex: none;
+  font-size: var(--fs-5);
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 2px 10px;
+  border-radius: var(--r-chip);
+  background: var(--accent-wash);
+  color: var(--accent-2);
+}
+.board-warn .board-badge {
+  color: var(--warn);
+}
+.board-urgent .board-badge {
+  color: var(--danger);
+}
+
+.board-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 大屏字号（需求口径 20–22px）：后排也要一眼读到标题 */
+.board-title {
+  font-size: var(--fs-8);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-1);
+}
+
+/* 大屏字号（需求口径 15–16px） */
+.board-body {
+  margin-top: 4px;
+  font-size: var(--fs-6);
+  line-height: 1.6;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.board-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-8);
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--r-chip);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.board-close:hover {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-card,
+  .board-leave {
+    animation: none !important;
+  }
+}

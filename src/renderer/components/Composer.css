@@ -1,0 +1,24 @@
+/* Composer.css：M6 场景置信度徽标 + 语音输入高亮（不改动全局 styles.css） */
+.m6-badge {
+  font-size: var(--fs-1);
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 999px;
+  margin-left: 6px;
+  color: #2f6f4f;
+  background: rgba(47, 111, 79, 0.12);
+  border: 1px solid rgba(47, 111, 79, 0.25);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.m6-badge-neutral {
+  color: var(--text-3);
+  background: var(--surface-3);
+  border-color: transparent;
+}
+
+.mic-on {
+  color: var(--danger);
+  background: rgba(220, 53, 69, 0.12);
+}

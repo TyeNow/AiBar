@@ -1,0 +1,470 @@
+/* —— 颜色令牌（亮色，与 mockups :root 一致） —— */
+:root {
+  --page-bg: #f4f4f2;
+  --surface: #ffffff;
+  --surface-2: #f7f7f5;
+  --surface-3: #edecea;
+  --text-1: #17181c;
+  --text-2: #5c6068;
+  --text-3: #9aa0a8;
+  --hairline: rgba(23, 24, 28, 0.12);
+  --hairline-strong: rgba(23, 24, 28, 0.2);
+  --accent: #b9893f;
+  --accent-2: #a6772f;
+  --accent-wash: rgba(185, 137, 63, 0.1);
+  --danger: #c2543b;
+  --ok: #4e7a5b;
+  /* 警示黄（V1.6.1）：通知层此前的 #c98a2b 是写死的，切主题/配色时不跟随；补成令牌后由各级主题继承 */
+  --warn: #b8791f;
+  --info: #3f6f94;
+  /* 浮层遮罩（V1.6.1）：窄窗展开侧栏时压暗主区 */
+  --scrim: rgba(23, 24, 28, 0.32);
+  --sel: rgba(185, 137, 63, 0.22);
+
+  /* —— V1.8.5 规范状态语义令牌（状态卡统一）：颜色语义全部来自现有 --ok / --warn / --danger / --text-3，
+     洗色用 color-mix 跟随各主题/配色轴（不新造字面量）。其它组件可直接消费这些令牌或 .status-pill。
+     语义映射：ok 绿（就绪·已找到·运行中）/ warn 琥珀（待命·未配置·读不出课表）/ danger 红（出错）/
+     off·loading 灰（未开启·读取中）。因均以 var() 间接引用，各 data-theme/data-palette 块重定义 --ok 等时本组自动跟随。 */
+  --status-ok: var(--ok);
+  --status-warn: var(--warn);
+  --status-danger: var(--danger);
+  --status-off: var(--text-3);
+  --status-loading: var(--text-3);
+  --status-ok-bg: color-mix(in srgb, var(--ok) 16%, transparent);
+  --status-warn-bg: color-mix(in srgb, var(--warn) 18%, transparent);
+  --status-danger-bg: color-mix(in srgb, var(--danger) 16%, transparent);
+  --status-off-bg: var(--surface-3);
+  --status-loading-bg: var(--surface-3);
+
+  /* 落在主色块（--accent 背景）之上的文字色；随主题/配色调整，避免「浅色主色 + 白字」读不清 */
+  --on-accent: #ffffff;
+  /* 球体令牌（v1.2 宝石感）：光从球体内部透出来，而不是在表面印一道弧。
+   * --ball-bg 多层叠放（自上而下）：① 顶部柔和内高光 ② 边缘极淡折射 ③ 球体内部透光 ④ 球体本色
+   * --ball-sheen（高光）/ --ball-refract（边缘折射）/ --ball-glow（内部透光）供组件按需叠加额外光层。 */
+  --ball-sheen: rgba(255, 255, 255, 0.9);
+  --ball-refract: rgba(23, 24, 28, 0.1);
+  --ball-glow: rgba(185, 137, 63, 0.4);
+  --ball-bg:
+    radial-gradient(46% 40% at 34% 26%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 68%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 58%, var(--ball-refract) 88%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(110% 110% at 50% 116%, var(--ball-glow) 0%, rgba(185, 137, 63, 0) 58%),
+    radial-gradient(120% 120% at 32% 26%, #ffffff 0%, #f3f2f0 52%, #e7e5e1 100%);
+  --ball-rim: rgba(23, 24, 28, 0.12);
+  /* 浅色主题投影：此前在浅色桌面上太弱（球/迷你条几乎「浮不起来」）。
+     适度增强扩散 + 近距实影，让白色浮层在任意浅色背景下都有清晰分离感；
+     深色主题各自有 0.45–0.6 的强阴影，不受此处影响。 */
+  --shadow-ball: 0 9px 24px rgba(20, 22, 28, 0.2), 0 2px 7px rgba(20, 22, 28, 0.14), 0 0 0 1px rgba(23, 24, 28, 0.14);
+  --shadow-win: 0 18px 50px rgba(20, 22, 28, 0.22), 0 3px 10px rgba(20, 22, 28, 0.14);
+  --shadow-menu: 0 12px 32px rgba(20, 22, 28, 0.2);
+  /* 半径 / 动效令牌（§9.2/3） */
+  --r-window: 14px;
+  --r-ball: 999px;
+  --r-chip: 8px;
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+  --dur-4: 320ms;
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  --shadow-card: var(--shadow-menu);
+  --r-card: var(--r-window);
+  --r-input: var(--r-chip);
+
+  /* V1.8 排版与间距：所有字号随 --fs-scale 等比缩放。 */
+  --fs-scale: 1;
+  --fs-1: calc(10px * var(--fs-scale));
+  --fs-2: calc(11px * var(--fs-scale));
+  --fs-3: calc(12px * var(--fs-scale));
+  --fs-4: calc(13px * var(--fs-scale));
+  --fs-5: calc(14px * var(--fs-scale));
+  --fs-6: calc(15px * var(--fs-scale));
+  --fs-7: calc(17px * var(--fs-scale));
+  --fs-8: calc(21px * var(--fs-scale));
+  --lh-tight: 1.25;
+  --lh-normal: 1.5;
+  --lh-loose: 1.65;
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+}
+
+[data-theme='dark'] {
+  /* V1.3 深色高级黑：不是纯黑，是带蓝调的炭黑层次（#0A0B0E → #14161A） */
+  --page-bg: #0a0b0e;
+  --surface: #14161a;
+  --surface-2: #1a1d22;
+  --surface-3: #22262c;
+  --text-1: #f4f4f5;
+  --text-2: #a8adb5;
+  --text-3: #6c727c;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --accent: #d9ac68;
+  --accent-2: #c89b52;
+  --accent-wash: rgba(217, 172, 104, 0.14);
+  --danger: #d06a50;
+  --ok: #6fa37e;
+  --warn: #d3a253;
+  --info: #74a9d0;
+  /* 深色下主区要压得更沉，浮层侧栏才「浮」得起来 */
+  --scrim: rgba(0, 0, 0, 0.46);
+  --sel: rgba(217, 172, 104, 0.26);
+  /* 深色主色偏亮，白字压不住 → 主色块上的文字改深色 */
+  --on-accent: #2b1d07;
+  /* 曜石球体（深色）：内部透出琥珀光 + 极淡冷折射边 */
+  --ball-sheen: rgba(255, 255, 255, 0.28);
+  --ball-refract: rgba(217, 172, 104, 0.22);
+  --ball-glow: rgba(217, 172, 104, 0.45);
+  --ball-bg:
+    radial-gradient(44% 38% at 32% 24%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 66%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 56%, var(--ball-refract) 86%, rgba(217, 172, 104, 0) 100%),
+    radial-gradient(112% 112% at 50% 114%, var(--ball-glow) 0%, rgba(217, 172, 104, 0) 60%),
+    radial-gradient(120% 120% at 32% 26%, #2e333c 0%, #20232a 55%, #191c22 100%);
+  --ball-rim: rgba(255, 255, 255, 0.12);
+  --shadow-ball: 0 6px 20px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-win: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* 页面主题（外观预设配色，data-page 驱动）
+ * v1.2 修复：页面主题此前只覆盖底色/主色，不覆盖 --text-*，
+ * 造成「深色主题 + 暖阳/青蓝页面」时浅色文字叠在浅色底上 → 标签几乎不可见。
+ * 现在每个页面主题都是「自洽的完整配色」：同时给出底色与文字色。
+ * 且为 浅色/深色 各提供一套（[data-theme='dark'][data-page=...] 特异性更高），
+ * 保证「用户选了深色模式」的意图不被页面主题推翻。
+ *
+ * v1.8.1 修复（D3「四条外观轴抢同一个 --accent」）：本组块**只负责底色色温**，
+ * 一律不再写 --accent / --accent-2 / --accent-wash。理由：`html[data-page=…]` 比
+ * `[data-palette=…]` 多一个元素选择器（特异性 0,1,1 > 0,1,0），恒定压过配色轴，
+ * 会造成「选曜石、球变曜石、但主色是暖阳橙」的半吊子态。主色现在唯一由
+ * `[data-palette=…]` 决定（见下方配色轴），与页面底色彻底正交。 */
+html[data-page='warm'] {
+  --page-bg: #f7f1e8;
+  --surface: #fffdf8;
+  --surface-2: #faf3e8;
+  --surface-3: #f1e7d6;
+  --text-1: #2a2118;
+  --text-2: #5f5347;
+  --text-3: #8c7f70;
+  --hairline: rgba(42, 33, 24, 0.1);
+  --hairline-strong: rgba(42, 33, 24, 0.2);
+  --ball-bg: radial-gradient(120% 120% at 32% 26%, #ffffff 0%, #f8f1e5 52%, #ece1cf 100%);
+  --ball-rim: rgba(42, 33, 24, 0.12);
+}
+/* 暖阳·深色：暖调深底（而非浅底），保留深色模式意图 */
+html[data-theme='dark'][data-page='warm'] {
+  --page-bg: #191410;
+  --surface: #211a13;
+  --surface-2: #2a2118;
+  --surface-3: #33281d;
+  --text-1: #f3ece2;
+  --text-2: #b9ac9c;
+  --text-3: #8a7c6c;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --ball-bg: radial-gradient(120% 120% at 32% 26%, #3a2d20 0%, #241b13 55%, #17110c 100%);
+  --ball-rim: rgba(255, 255, 255, 0.12);
+}
+
+html[data-page='azure'] {
+  --page-bg: #eef3f7;
+  --surface: #ffffff;
+  --surface-2: #f0f5f9;
+  --surface-3: #e3edf4;
+  --text-1: #17202a;
+  --text-2: #55636f;
+  --text-3: #8b98a4;
+  --hairline: rgba(23, 32, 42, 0.1);
+  --hairline-strong: rgba(23, 32, 42, 0.2);
+  --ball-bg: radial-gradient(120% 120% at 32% 26%, #ffffff 0%, #f2f6fa 52%, #e2ebf3 100%);
+  --ball-rim: rgba(23, 32, 42, 0.12);
+}
+/* 青蓝·深色 */
+html[data-theme='dark'][data-page='azure'] {
+  --page-bg: #0e141a;
+  --surface: #151d25;
+  --surface-2: #1c252e;
+  --surface-3: #232d38;
+  --text-1: #e8eef4;
+  --text-2: #a4b3c0;
+  --text-3: #6f7f8d;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --ball-bg: radial-gradient(120% 120% at 32% 26%, #26323d 0%, #182129 55%, #111820 100%);
+  --ball-rim: rgba(255, 255, 255, 0.12);
+}
+html[data-page='midnight'] {
+  --page-bg: #0e1116;
+  --surface: #161a21;
+  --surface-2: #1c212a;
+  --surface-3: #232a34;
+  --text-1: #eef1f6;
+  --text-2: #aab2bd;
+  --text-3: #6f7682;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --ball-bg: radial-gradient(120% 120% at 32% 26%, #2b3340 0%, #1c222c 55%, #141821 100%);
+  --ball-rim: rgba(255, 255, 255, 0.14);
+}
+/* 墨夜·深色（v1.8.1 补）：此前缺这一块，深色配色块 `[data-theme='dark'][data-palette=…]`
+ * 特异性 (0,2,0) 反而压过 `html[data-page='midnight']` (0,1,1)，把墨夜的 --page-bg / --surface*
+ * 一并掀掉 —— 用户「选了墨夜、深色下却看到另一套深色底」。
+ * 墨夜本色就是暗底浅字（light 档已是夜间色），故深色档与其同值，只为把特异性抬到
+ * (0,2,1) 拿回底色话语权；数值一律照抄上面的 light 档，不另造新色。 */
+html[data-theme='dark'][data-page='midnight'] {
+  --page-bg: #0e1116;
+  --surface: #161a21;
+  --surface-2: #1c212a;
+  --surface-3: #232a34;
+  --text-1: #eef1f6;
+  --text-2: #aab2bd;
+  --text-3: #6f7682;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --ball-bg: radial-gradient(120% 120% at 32% 26%, #2b3340 0%, #1c222c 55%, #141821 100%);
+  --ball-rim: rgba(255, 255, 255, 0.14);
+}
+
+/* =============================================================
+ * 配色轴 data-palette（v1.2）
+ * -------------------------------------------------------------
+ * 三条完整配色：amber（琥珀金）/ ink（墨蓝）/ obsidian（曜石）。
+ * 纪律（v1.2 修复的隐形文字 bug 的硬性要求）：
+ *   ① 每一套都是「自洽的完整配色」——凡覆盖底色，必同时覆盖 --text-1/2/3，
+ *      绝不允许出现浅底浅字或深底深字；
+ *   ② 每套都给 light / dark 两份（[data-theme='dark'][data-palette=...] 特异性更高），
+ *      保证「用户选了深色模式」的意图不被配色推翻；
+ *   ③ 置于 data-theme / data-page 之后 → 配色轴优先；
+ *      v1.8.1 起它已是 **--accent 的唯一真源**（page 块不再写 --accent*，
+ *      旧的 data-accent 轴已随 V1.8.2 彻底移除，见 §6.P0-3）。
+ * data-palette 由 settings-store 写入 documentElement.dataset.palette（缺省即 amber）。
+ * ============================================================= */
+
+/* —— amber 琥珀金（等同现行默认） —— */
+[data-palette='amber'] {
+  --page-bg: #f4f4f2;
+  --surface: #ffffff;
+  --surface-2: #f7f7f5;
+  --surface-3: #edecea;
+  --text-1: #17181c;
+  --text-2: #5c6068;
+  --text-3: #9aa0a8;
+  --hairline: rgba(23, 24, 28, 0.12);
+  --hairline-strong: rgba(23, 24, 28, 0.2);
+  --accent: #b9893f;
+  --accent-2: #a6772f;
+  --accent-wash: rgba(185, 137, 63, 0.1);
+  --on-accent: #ffffff;
+  --danger: #c2543b;
+  --ok: #4e7a5b;
+  --sel: rgba(185, 137, 63, 0.22);
+  --ball-sheen: rgba(255, 255, 255, 0.9);
+  --ball-refract: rgba(23, 24, 28, 0.1);
+  --ball-glow: rgba(185, 137, 63, 0.4);
+  --ball-bg:
+    radial-gradient(46% 40% at 34% 26%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 68%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 58%, var(--ball-refract) 88%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(110% 110% at 50% 116%, var(--ball-glow) 0%, rgba(185, 137, 63, 0) 58%),
+    radial-gradient(120% 120% at 32% 26%, #ffffff 0%, #f3f2f0 52%, #e7e5e1 100%);
+  --ball-rim: rgba(23, 24, 28, 0.12);
+  /* 浅色主题投影：此前在浅色桌面上太弱（球/迷你条几乎「浮不起来」）。
+     适度增强扩散 + 近距实影，让白色浮层在任意浅色背景下都有清晰分离感；
+     深色主题各自有 0.45–0.6 的强阴影，不受此处影响。 */
+  --shadow-ball: 0 9px 24px rgba(20, 22, 28, 0.2), 0 2px 7px rgba(20, 22, 28, 0.14), 0 0 0 1px rgba(23, 24, 28, 0.14);
+  --shadow-win: 0 18px 50px rgba(20, 22, 28, 0.22), 0 3px 10px rgba(20, 22, 28, 0.14);
+  --shadow-menu: 0 12px 32px rgba(20, 22, 28, 0.2);
+}
+[data-theme='dark'][data-palette='amber'] {
+  --page-bg: #101114;
+  --surface: #1a1c21;
+  --surface-2: #202329;
+  --surface-3: #262a31;
+  --text-1: #f4f4f5;
+  --text-2: #a8adb5;
+  --text-3: #6c727c;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --accent: #d9ac68;
+  --accent-2: #c89b52;
+  --accent-wash: rgba(217, 172, 104, 0.14);
+  --on-accent: #2b1d07;
+  --danger: #d06a50;
+  --ok: #6fa37e;
+  /* 深色下主区要压得更沉，浮层侧栏才「浮」得起来 */
+  --scrim: rgba(0, 0, 0, 0.46);
+  --sel: rgba(217, 172, 104, 0.26);
+  --ball-sheen: rgba(255, 255, 255, 0.28);
+  --ball-refract: rgba(217, 172, 104, 0.22);
+  --ball-glow: rgba(217, 172, 104, 0.45);
+  --ball-bg:
+    radial-gradient(44% 38% at 32% 24%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 66%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 56%, var(--ball-refract) 86%, rgba(217, 172, 104, 0) 100%),
+    radial-gradient(112% 112% at 50% 114%, var(--ball-glow) 0%, rgba(217, 172, 104, 0) 60%),
+    radial-gradient(120% 120% at 32% 26%, #2e333c 0%, #20232a 55%, #191c22 100%);
+  --ball-rim: rgba(255, 255, 255, 0.12);
+  --shadow-ball: 0 6px 20px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-win: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* —— ink 墨蓝（冷调蓝灰底 + 墨蓝主色） —— */
+[data-palette='ink'] {
+  --page-bg: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f2f5f9;
+  --surface-3: #e5eaf1;
+  --text-1: #161c26;
+  --text-2: #55617a;
+  --text-3: #8c97a8;
+  --hairline: rgba(22, 28, 38, 0.09);
+  --hairline-strong: rgba(22, 28, 38, 0.18);
+  --accent: #3e5c8a;
+  --accent-2: #34507a;
+  --accent-wash: rgba(62, 92, 138, 0.1);
+  --on-accent: #ffffff;
+  --danger: #b9503a;
+  --ok: #3f7a5c;
+  --sel: rgba(62, 92, 138, 0.2);
+  --ball-sheen: rgba(255, 255, 255, 0.9);
+  --ball-refract: rgba(22, 28, 38, 0.12);
+  --ball-glow: rgba(62, 92, 138, 0.4);
+  --ball-bg:
+    radial-gradient(46% 40% at 34% 26%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 68%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 58%, var(--ball-refract) 88%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(110% 110% at 50% 116%, var(--ball-glow) 0%, rgba(62, 92, 138, 0) 58%),
+    radial-gradient(120% 120% at 32% 26%, #ffffff 0%, #f1f4f8 52%, #e2e8f0 100%);
+  --ball-rim: rgba(22, 28, 38, 0.12);
+  --shadow-ball: 0 6px 16px rgba(18, 24, 36, 0.12), 0 1px 2px rgba(18, 24, 36, 0.07);
+  --shadow-win: 0 24px 64px rgba(18, 24, 36, 0.18), 0 2px 8px rgba(18, 24, 36, 0.09);
+  --shadow-menu: 0 12px 32px rgba(18, 24, 36, 0.16);
+}
+[data-theme='dark'][data-palette='ink'] {
+  --page-bg: #0e1319;
+  --surface: #161c25;
+  --surface-2: #1c232e;
+  --surface-3: #232b38;
+  --text-1: #e9eef6;
+  --text-2: #a3aebf;
+  --text-3: #6b7789;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --accent: #7fa3d9;
+  --accent-2: #6b93cc;
+  --accent-wash: rgba(127, 163, 217, 0.15);
+  --on-accent: #0d1622;
+  --danger: #cf6a52;
+  --ok: #6aa484;
+  --sel: rgba(127, 163, 217, 0.24);
+  --ball-sheen: rgba(255, 255, 255, 0.26);
+  --ball-refract: rgba(127, 163, 217, 0.2);
+  --ball-glow: rgba(127, 163, 217, 0.42);
+  --ball-bg:
+    radial-gradient(44% 38% at 32% 24%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 66%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 56%, var(--ball-refract) 86%, rgba(127, 163, 217, 0) 100%),
+    radial-gradient(112% 112% at 50% 114%, var(--ball-glow) 0%, rgba(127, 163, 217, 0) 60%),
+    radial-gradient(120% 120% at 32% 26%, #2b3543 0%, #1d242e 55%, #151a22 100%);
+  --ball-rim: rgba(255, 255, 255, 0.12);
+  --shadow-ball: 0 6px 20px rgba(0, 0, 0, 0.46), 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-win: 0 24px 64px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.42);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.52);
+}
+
+/* —— obsidian 曜石（深色宝石调：近黑带冷光泽，两套都是暗底 + 浅色文字保证可读）
+ * 说明：曜石本色即为暗色宝石，故 light 档是「石墨曜石（昼）」、dark 档是「近黑曜石（夜）」，
+ * 两档都配浅色 --text-1/2/3。如需浅底版本，只改本段两个块的底色 + 文字色即可。 */
+[data-palette='obsidian'] {
+  --page-bg: #262a33;
+  --surface: #2f343f;
+  --surface-2: #363c48;
+  --surface-3: #3e4553;
+  --text-1: #eef1f6;
+  --text-2: #b6bdca;
+  --text-3: #8b93a3;
+  --hairline: rgba(255, 255, 255, 0.1);
+  --hairline-strong: rgba(255, 255, 255, 0.2);
+  --accent: #8f86ea;
+  --accent-2: #7c72d8;
+  --accent-wash: rgba(143, 134, 234, 0.16);
+  --on-accent: #14101f;
+  --danger: #e0775f;
+  --ok: #6fbf95;
+  --sel: rgba(143, 134, 234, 0.28);
+  --ball-sheen: rgba(255, 255, 255, 0.22);
+  --ball-refract: rgba(143, 134, 234, 0.24);
+  --ball-glow: rgba(143, 134, 234, 0.42);
+  --ball-bg:
+    radial-gradient(44% 38% at 32% 24%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 66%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 56%, var(--ball-refract) 86%, rgba(143, 134, 234, 0) 100%),
+    radial-gradient(112% 112% at 50% 114%, var(--ball-glow) 0%, rgba(143, 134, 234, 0) 60%),
+    radial-gradient(120% 120% at 32% 26%, #3a4150 0%, #232833 55%, #171a21 100%);
+  --ball-rim: rgba(255, 255, 255, 0.14);
+  --shadow-ball: 0 6px 18px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-win: 0 24px 64px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.36);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.46);
+}
+[data-theme='dark'][data-palette='obsidian'] {
+  --page-bg: #0b0c10;
+  --surface: #121419;
+  --surface-2: #171a21;
+  --surface-3: #1e222b;
+  --text-1: #eef0f5;
+  --text-2: #adb4c2;
+  --text-3: #7b8291;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+  --accent: #a79cf5;
+  --accent-2: #9589ec;
+  --accent-wash: rgba(167, 156, 245, 0.15);
+  --on-accent: #16121f;
+  --danger: #e2846b;
+  --ok: #78c99f;
+  --sel: rgba(167, 156, 245, 0.26);
+  --ball-sheen: rgba(255, 255, 255, 0.24);
+  --ball-refract: rgba(167, 156, 245, 0.24);
+  --ball-glow: rgba(167, 156, 245, 0.45);
+  --ball-bg:
+    radial-gradient(44% 38% at 32% 24%, var(--ball-sheen) 0%, rgba(255, 255, 255, 0) 66%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 56%, var(--ball-refract) 86%, rgba(167, 156, 245, 0) 100%),
+    radial-gradient(112% 112% at 50% 114%, var(--ball-glow) 0%, rgba(167, 156, 245, 0) 60%),
+    radial-gradient(120% 120% at 32% 26%, #232834 0%, #16181e 55%, #0d0f13 100%);
+  --ball-rim: rgba(255, 255, 255, 0.13);
+  --shadow-ball: 0 6px 20px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.34);
+  --shadow-win: 0 24px 64px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.44);
+  --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.56);
+}
+/* 曜石是暗底配色：LOGO 一律用深色模式那张（浅色字版），否则深底上会出现隐形 LOGO。
+ * 置于 .brand 规则之后，特异性相同但顺序在后 → 生效。 */
+[data-palette='obsidian'] .brand-light { display: none; }
+[data-palette='obsidian'] .brand-dark { display: block; }
+
+/* =============================================================
+ * V1.8.2 无障碍：高对比度模式（data-contrast='high'，对应设置页「高对比度模式」开关）
+ * -------------------------------------------------------------
+ * 放在文件末尾，特异性：
+ *   html[data-contrast='high']            = (0,1,1)
+ *   html[data-theme='dark'][data-contrast='high'] = (0,2,1)
+ * 二者 ≥ 任意「主题 / 配色 / 页面」块（最高 [data-theme=dark][data-palette=x]=(0,2,0)、
+ * [data-theme=dark][data-page=x]=(0,2,1)），且靠后加载赢平局 → 覆盖全部 24 种组合，
+ * 不会再出现「四轴抢同一个变量」的半吊子态。
+ * 只提「文字 / 描边」对比，不碰 --accent（主色仍由配色轴独管），避免引入新的抢轴。
+ * ============================================================= */
+html[data-contrast='high'] {
+  --text-1: #000000;
+  --text-2: #1a1a1a;
+  --text-3: #333333;
+  --hairline: rgba(0, 0, 0, 0.3);
+  --hairline-strong: rgba(0, 0, 0, 0.55);
+}
+html[data-theme='dark'][data-contrast='high'] {
+  --text-1: #ffffff;
+  --text-2: #f0f0f0;
+  --text-3: #d6d6d6;
+  --hairline: rgba(255, 255, 255, 0.34);
+  --hairline-strong: rgba(255, 255, 255, 0.6);
+}

@@ -1,0 +1,133 @@
+/**
+ * ConfirmModal.css（V1.8.7 设置页内模态弹窗样式）
+ *
+ * 纪律：与 LessonConsent.css 同款——颜色 / 圆角 / 阴影 / 字号 / 时长全部引用
+ *      styles/tokens.css 的令牌（--surface* / --text-* / --accent* / --warn / --danger /
+ *      --hairline* / --scrim / --r-window / --r-chip / --fs-* / --lh-* / --dur-* / --ease），
+ *      本文件不出现任何字面色值、字号、时长。
+ *      类名一律 cfm- 前缀，不改动任何已存在的类。
+ */
+
+/* —— 遮罩：盖住整个设置窗，挡住背后的所有操作 —— */
+.cfm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--scrim);
+  box-sizing: border-box;
+}
+
+/* —— 卡片：与设置页同规格（surface + r-window + shadow-win + 细描边） —— */
+.cfm-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 18px 14px;
+  background: var(--surface);
+  color: var(--text-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-win);
+}
+
+.cfm-title {
+  margin: 0;
+  font-size: var(--fs-6);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  color: var(--text-1);
+}
+
+.cfm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-3);
+  line-height: var(--lh-normal);
+  color: var(--text-2);
+}
+
+.cfm-body p {
+  margin: 0;
+}
+
+/* 探测侧给出的具体原因（如「没在常见位置找到课表数据」）单独弱化展示 */
+.cfm-reason {
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  color: var(--text-3);
+}
+
+/* 「下一步：」这一行的引导语，比正文略重一点，便于扫读 */
+.cfm-steps-title {
+  margin: 0;
+  font-size: var(--fs-3);
+  font-weight: 500;
+  line-height: var(--lh-normal);
+  color: var(--text-1);
+}
+
+/* 下一步：分条，老师照着做就行 */
+.cfm-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.cfm-steps li {
+  list-style: disc;
+}
+
+.cfm-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.cfm-btn {
+  min-height: 30px;
+  padding: 0 14px;
+  font-size: var(--fs-3);
+  font-weight: 500;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: none;
+  border-radius: var(--r-chip);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.cfm-btn:hover {
+  background: var(--accent-2);
+}
+
+.cfm-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 「读不到数据」比「没检测到」更偏警示，用 danger 强调关闭按钮 */
+.cfm-card[data-tone='danger'] .cfm-btn {
+  background: var(--danger);
+}
+
+.cfm-card[data-tone='danger'] .cfm-btn:hover {
+  background: var(--danger);
+  opacity: 0.9;
+}

@@ -1,0 +1,210 @@
+/**
+ * BackupPanel.css（V1.7 备份时间轴）
+ * 纪律：颜色 / 圆角 / 阴影 / 时长一律取令牌。
+ * 视觉：时间轴是一条细线 + 若干节点，最新一份用主色点标出——不做花哨的 3D 堆叠，
+ * 备份界面要的是「清楚」，不是「酷」。
+ */
+
+.backup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.backup-block {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  padding: 12px;
+}
+
+.backup-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.backup-block-title {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* —— 分内容勾选 —— */
+.backup-contents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.backup-content-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.backup-content-item:hover {
+  border-color: var(--hairline-strong);
+  background: var(--surface-3);
+}
+
+.backup-content-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.backup-content-label {
+  font-size: var(--fs-3);
+  color: var(--text-1);
+}
+
+.backup-content-hint {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+
+/* —— 空闲才备份开关 —— */
+.backup-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.backup-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* —— 时间轴 —— */
+.backup-timeline {
+  position: relative;
+  height: 62px;
+  margin: 14px 6px 4px;
+}
+
+.backup-track {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--hairline-strong);
+}
+
+.backup-node {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.backup-node-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--hairline-strong);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+/* 最新一份：主色实心，一眼看到「最近一次是它」 */
+.backup-node-dot[data-latest='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.backup-node:hover .backup-node-dot {
+  transform: scale(1.25);
+}
+.backup-node-open .backup-node-dot {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+.backup-node-time {
+  font-size: var(--fs-1);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.backup-node-open .backup-node-time {
+  color: var(--text-2);
+}
+
+/* —— 节点详情 —— */
+.backup-detail {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface);
+}
+
+.backup-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-3);
+  padding: 3px 0;
+  min-width: 0;
+}
+.backup-detail-row > span:first-child {
+  color: var(--text-3);
+  flex: none;
+}
+.backup-detail-row > span:last-child {
+  color: var(--text-1);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backup-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* 回滚是危险操作：放在最后、用警示色，但不做成大红按钮（避免误触） */
+.backup-rollback {
+  color: var(--danger);
+}
+
+.backup-msg-ok,
+.backup-msg-error {
+  font-size: var(--fs-3);
+  margin: 0;
+  line-height: 1.5;
+}
+.backup-msg-ok {
+  color: var(--ok);
+}
+.backup-msg-error {
+  color: var(--danger);
+}

@@ -1,0 +1,369 @@
+/**
+ * DiagramPanel.css（V1.8.4 主动模式·理科演示浮层 → V1.8.5 观感打磨 → V1.0.1 图解交互）：
+ * 球窗临时放大后，卡片铺满窗口（标题栏 / 演示舞台 / 控制条 / 图层 chips / 文字说明）。
+ * 令牌沿用 styles.css 的 --surface / --text-* / --accent / --r-* / --dur-*；
+ * 三态与全应用状态卡统一走 V1.8.5 规范状态令牌（--status-*）。
+ *
+ * V1.0.1：舞台从「两档放大」改成自由缩放画布（滚轮锚点缩放 + 拖动平移 + 双击复位），
+ * 控制条新增帧步进 / 缩放比例 / 拆分 / 图层 chips 四组，全部复用 .diagram-btn 的中性外观。
+ */
+.diagram-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-win);
+  overflow: hidden;
+}
+.diagram-head {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.diagram-title {
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+.diagram-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.diagram-close:hover { background: var(--surface-3); color: var(--danger); }
+.diagram-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 生成中：状态药丸 + 提示，与全应用状态卡同款（--status-loading 灰） */
+.diagram-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.diagram-status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.status-loading {
+  color: var(--status-loading);
+  background: var(--status-loading-bg);
+}
+.status-danger {
+  color: var(--status-danger);
+  background: var(--status-danger-bg);
+}
+.status-warn {
+  color: var(--status-warn);
+  background: var(--status-warn-bg);
+}
+.status-off {
+  color: var(--status-off);
+  background: var(--status-off-bg);
+}
+
+/* 舞台：SVG 按 viewBox 等比缩放，宽度撑满、高度自适应，绝不被拉伸变形。
+   V1.0.1 起舞台本身是「可缩放画布」：滚轮锚点缩放 + 拖动平移，超出部分裁掉靠平移看；
+   touch-action: none 是必须的 —— 否则触控板/触屏拖动手势会被浏览器当成滚动吞掉。 */
+.diagram-stage {
+  flex: none;
+  width: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  overflow: hidden;
+  line-height: 0;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+/* 放大后才有「可以抓」的语义；1× 时保持普通指针，避免误以为能拖 */
+.diagram-stage.is-zoomed { cursor: grab; }
+.diagram-stage.is-dragging { cursor: grabbing; }
+.diagram-svg svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  line-height: normal;
+}
+/* transform-origin 必须是 0 0：锚点缩放的数学（t' = a − (a − t)·s'/s）只在原点缩放时成立 */
+.diagram-svg {
+  transform-origin: 0 0;
+}
+/* 拆件位移走 CSS translate（独立属性），不能用 transform —— 会覆盖部件自带 transform。
+   过渡放在样式表里而不是内联，避免把元素自己的 transition 冲掉。 */
+.diagram-svg [data-part] {
+  transition: translate 260ms var(--ease, ease);
+}
+.diagram-img {
+  width: 100%;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--hairline);
+  object-fit: contain;
+  background: var(--surface-2);
+}
+.diagram-text {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.6;
+  color: var(--text-1);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.diagram-hint {
+  margin: 0;
+  font-size: var(--fs-3);
+  color: var(--text-2);
+}
+
+/* 控制条：贴着舞台下方，按钮走「次表面 + 描边」的中性外观，不抢演示内容的视觉重心 */
+.diagram-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* 降级卡片内的控制条：与提示垂直排布，按钮靠左 */
+.diagram-controls--inline {
+  margin-top: 2px;
+}
+.diagram-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-3);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+.diagram-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* 激活态（如自动播放进行中）：用主色描边提示当前在跑 */
+.diagram-btn.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* 重新生成：保留中性外观，但用极其克制的强调，区别于播放类动作 */
+.diagram-btn--regen {
+  margin-left: auto;
+}
+.diagram-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* 一组相关控件（帧 / 缩放）：内部不拆行，组与组之间可以换行。
+   min-width: 0 是为了在窄卡里让长标签收缩而不是把整行撑破。 */
+.diagram-ctrl-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+/* 纯符号按钮（◀ / ▶）：压到最小宽度，别占掉「重新生成」的位置 */
+.diagram-btn--narrow {
+  padding: 0 7px;
+  min-width: 24px;
+}
+/* 缩放比例：数字宽度固定，滚动时不会左右抖 */
+.diagram-zoom {
+  font-size: var(--fs-3);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  padding: 0 2px;
+}
+/**
+ * 帧标签：**独立类名，不再借用 .diagram-step**。
+ *
+ * 为什么拆开：探针按 `.diagram-step` 判断「当前有没有分步控件」，
+ * 帧标签挂上这个类后会被误判成「frame 和 step 混用」——
+ * 实际代码里两者是互斥的，是类名共用造成的假信号。
+ * 基础排版（字号/颜色/间距）原本靠蹭 .diagram-step，现在自己带一份。
+ */
+.diagram-frame-label {
+  font-size: var(--fs-3);
+  color: var(--text-2);
+  /* 现在挂在标题栏里：靠右、贴住关闭按钮，超长省略（title 属性给全文） */
+  margin-left: auto;
+  margin-right: 4px;
+  min-width: 0;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 标题占满剩余空间时不要被标签挤没 */
+.diagram-head .diagram-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 图层 chips：单独一行，横向自动换行；选中态用主色描边（与 .diagram-btn.is-active 同语义） */
+.diagram-chips {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.diagram-chips-label {
+  font-size: var(--fs-1);
+  color: var(--text-2);
+  padding-right: 2px;
+}
+.diagram-chip {
+  height: 22px;
+  max-width: 140px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+.diagram-chip:hover {
+  background: var(--surface-3);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.diagram-chip.is-active {
+  border-color: var(--accent);
+  background: var(--surface-3);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 动画进行中的小标记（不抢戏） */
+.diagram-demoing {
+  font-size: var(--fs-1);
+  color: var(--text-2);
+  padding: 0 2px;
+}
+
+/* 进度条：SMIL 定长动画按当前时间换算；indefinite 走不确定态（左→右流动） */
+.diagram-progressbar {
+  flex: 1 1 100%;
+  height: 3px;
+  min-width: 120px;
+  border-radius: 999px;
+  background: var(--hairline);
+  overflow: hidden;
+}
+.diagram-progressbar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width var(--dur-2) var(--ease);
+}
+.diagram-progressbar-fill.indeterminate {
+  width: 36% !important;
+  animation: diagram-indeterminate 1.4s var(--ease, ease) infinite;
+}
+@keyframes diagram-indeterminate {
+  0% { margin-left: -36%; }
+  100% { margin-left: 100%; }
+}
+
+/* 分步进度：每段一个小圆点，已走过=实心、当前=主色放大、未走=空心 */
+.diagram-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+}
+.diagram-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.5px solid var(--hairline-strong);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.diagram-dot.done {
+  background: var(--text-2);
+  border-color: var(--text-2);
+}
+.diagram-dot.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.35);
+}
+.diagram-step {
+  font-size: var(--fs-3);
+  color: var(--text-2);
+  padding: 0 2px;
+}
+
+/* 降级卡片：明确告诉用户「这次没产出演示」，而不是留一片白；
+   左缘用状态色条 + 状态药丸，与全应用状态卡同语义（--status-danger 红） */
+.diagram-fallback {
+  border: 1px dashed var(--hairline);
+  border-left: 3px solid var(--status-danger);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.diagram-fallback-title {
+  margin: 0;
+  font-size: var(--fs-4);
+  font-weight: 700;
+  color: var(--text-1);
+}
+.diagram-fallback-desc {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.6;
+  color: var(--text-2);
+}

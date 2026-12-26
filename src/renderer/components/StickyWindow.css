@@ -1,0 +1,82 @@
+/**
+ * StickyWindow.css（V1.3 桌面便签样式；V1.6 可拖动打磨）
+ * 纪律：全部引用 styles.css 的 token，禁止硬编码色值/字号/圆角/阴影。
+ */
+.sticky-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-win);
+  overflow: hidden;
+}
+
+/* 拖动中：光标锁定为 move，正文禁选中（避免拖标题时把正文刷蓝） */
+.sticky-root.sticky-dragging { cursor: move; }
+.sticky-root.sticky-dragging .sticky-body { user-select: none; }
+
+/* 头部＝唯一拖拽区：cursor: move + hover 反馈，明确「这里可以拖」 */
+.sticky-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-2);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+  transition: background var(--dur-1) var(--ease);
+}
+.sticky-head:hover { background: var(--surface-3); }
+
+/* 标题：前置点阵握把（拖拽提示），与关闭按钮之间留出余量 */
+.sticky-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--accent-2);
+  letter-spacing: 0.2px;
+}
+.sticky-title::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background-image: radial-gradient(circle, var(--text-3) 1px, transparent 1.2px);
+  background-size: 4px 4px;
+  opacity: 0.75;
+}
+
+.sticky-x {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 3px;
+  border-radius: var(--r-chip);
+  line-height: 0;
+}
+.sticky-x:hover { background: var(--surface-3); color: var(--text-1); }
+/* 关闭按钮不参与拖动：光标不用 move */
+.sticky-head .sticky-x { cursor: pointer; }
+
+.sticky-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+  font-size: var(--fs-4);
+  line-height: 1.65;
+  color: var(--text-1);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

@@ -1,0 +1,124 @@
+/* Onboarding.css（新增）：首次启动引导浮层样式。
+   复用 styles.css 设计令牌；快捷键键帽复用全局 .kbd 类（来自 styles.css，未改动全局样式）。 */
+
+.ob-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 17, 20, 0.4);
+  animation: ob-fade var(--dur-2) var(--ease);
+}
+@keyframes ob-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ob-card {
+  width: min(480px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-window);
+  box-shadow: var(--shadow-win);
+  padding: 24px;
+  animation: ob-pop var(--dur-3) var(--ease);
+}
+@keyframes ob-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.ob-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.ob-brand { width: 32px; height: 32px; }
+.ob-title { font-size: var(--fs-7); font-weight: 700; color: var(--text-1); flex: 1; }
+.ob-close {
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--r-chip);
+}
+.ob-close:hover { background: var(--surface-3); color: var(--text-1); }
+
+.ob-content { font-size: var(--fs-4); color: var(--text-1); }
+.ob-body p { margin: 0 0 10px; }
+.ob-body ul { margin: 0; padding-left: 18px; }
+.ob-body li { margin: 6px 0; line-height: 1.6; }
+.ob-body b { color: var(--accent-2); font-weight: 600; }
+
+.ob-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ob-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+}
+.ob-shortcut-label { font-size: var(--fs-4); color: var(--text-1); }
+
+.ob-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+.ob-dots { display: flex; gap: 6px; }
+.ob-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  transition: background var(--dur-2) var(--ease);
+}
+.ob-dot-on { background: var(--accent); width: 18px; border-radius: var(--r-chip); }
+.ob-actions { display: flex; gap: 8px; }
+.ob-btn {
+  border: none;
+  cursor: pointer;
+  font-size: var(--fs-4);
+  padding: 8px 16px;
+  border-radius: var(--r-chip);
+  transition: background var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+.ob-btn-primary { background: var(--accent); color: var(--surface); font-weight: 600; }
+.ob-btn-primary:hover { background: var(--accent-2); }
+.ob-btn-ghost { background: transparent; color: var(--text-2); }
+.ob-btn-ghost:hover { background: var(--surface-3); color: var(--text-1); }
+/* V1.8.6：「先填一步就能用了」这一步的行内提示与「现在去填写」按钮 */
+.ob-key-hint {
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  margin-top: 10px;
+}
+.ob-goto {
+  display: inline-block;
+  margin-top: 14px;
+}
+
+.ob-skip {
+  margin-top: 14px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-3);
+  cursor: pointer;
+  padding: 4px;
+}
+.ob-skip:hover { color: var(--text-1); }

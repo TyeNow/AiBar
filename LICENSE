@@ -1,0 +1,38 @@
+AiBAR 公益授权许可（AiBAR Public-Benefit License）v1.0
+=====================================================
+
+Copyright (c) 2026 AiBAR 项目作者
+
+本软件（含源代码、文档及随附资源，下称「本软件」）按本许可发布，目的在于推动
+教育与公益场景下的技术使用。在你遵守本许可全部条款的前提下，作者授予你如下权利：
+
+一、允许的使用（公益 / 教育）
+  1. 免费用于个人学习、课堂教学、学校与教育机构的教学活动；
+  2. 免费用于非营利组织、公益机构的公益项目；
+  3. 可自由复制、修改、合并、发布、分发本软件及基于本软件的衍生作品。
+
+二、必须遵守的条件
+  1. 保留署名：须保留本许可文本及原始版权声明，不得删除或篡改；
+  2. 相同方式共享：修改后的衍生作品，对外发布时须以本许可（或与之兼容的公益许可）发布；
+  3. 非商业：不得将本软件或衍生作品用于任何商业目的，包括但不限于：
+     - 出售、出租、付费分发本软件；
+     - 以本软件提供付费课程、付费培训、付费服务；
+     - 将本软件集成进商业产品或用于商业营利项目；
+     - 以广告、订阅等方式直接或间接变现。
+     如需商业使用，须另行取得作者的书面授权。
+
+三、免责声明
+  本软件按「现状」提供，不附带任何明示或默示的担保，包括但不限于对适销性、
+  特定用途适用性及非侵权的担保。在任何情况下，作者均不对因使用本软件或
+  与之相关的任何索赔、损害或其他责任负责。
+
+四、其他
+  本许可未授予你使用本项目名称、商标或标识进行商业宣传的权利。
+  若本许可条款被认定部分无效，不影响其余条款的效力。
+
+--------------------------------------------------------------------------
+English summary (for reference; the Chinese text above prevails):
+AiBAR Public-Benefit License v1.0 — free to use, copy, modify and distribute for
+personal study, classroom teaching, educational institutions and non-profit /
+public-benefit purposes. Attribution and ShareAlike are required. Commercial use
+is prohibited without prior written permission. Provided "AS IS", without warranty.

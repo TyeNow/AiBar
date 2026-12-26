@@ -1,0 +1,196 @@
+/**
+ * ActiveModeDiagPanel.css（N10 主动模式自检面板样式）
+ *
+ * 纪律：颜色 / 圆角 / 字号 / 时长全部引用 tokens.css 的令牌
+ *      （--surface-2 / --hairline / --text-1..3 / --ok / --danger / --fs-* / --r-chip / --r-card / --dur-*），
+ *      本文件不出现任何字面色值，因此深浅主题与四套外观轴（暖 / 冷 / 深色 / 高对比）自动跟随。
+ * 类名一律 amdiag- 前缀，避免与既有组件样式互撞（本文件不改动任何已存在的类）。
+ *
+ * 排版约束：上半部分是八行等宽信息行（名称 | 点 | 值），下半部分是红灯时折行的人话。
+ * 用 grid 的「点 / 名称 / 值」三列 + hint 独占整行，保证红灯不会把「名称」挤歪。
+ */
+
+.amdiag {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--text-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  font-size: var(--fs-3);
+  line-height: var(--lh-normal);
+}
+
+/* —— 顶部：标题 + 「8 项中 X 项正常」 —— */
+.amdiag-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.amdiag-title {
+  font-size: var(--fs-5);
+  font-weight: var(--fw-semibold);
+  color: var(--text-1);
+}
+
+.amdiag-sum {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  font-size: var(--fs-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.amdiag-sum.is-ok {
+  color: var(--ok);
+  background: var(--status-ok-bg);
+}
+
+.amdiag-sum.is-bad {
+  color: var(--danger);
+  background: var(--status-danger-bg);
+}
+
+/* —— 八行 —— */
+.amdiag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.amdiag-row {
+  display: grid;
+  grid-template-columns: 8px minmax(84px, auto) 1fr;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 5px 6px;
+  border-radius: var(--r-chip);
+  transition: background var(--dur-1) var(--ease);
+}
+
+.amdiag-row.is-bad {
+  background: var(--status-danger-bg);
+}
+
+/* —— 绿点 / 红点 —— */
+.amdiag-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px transparent;
+}
+
+.amdiag-dot.is-ok {
+  background: var(--ok);
+}
+
+.amdiag-dot.is-bad {
+  background: var(--danger);
+}
+
+.amdiag-label {
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  white-space: nowrap;
+}
+
+.amdiag-row.is-bad .amdiag-label {
+  color: var(--text-1);
+  font-weight: var(--fw-medium);
+}
+
+.amdiag-value {
+  justify-self: end;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-1);
+  font-size: var(--fs-3);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amdiag-row.is-bad .amdiag-value {
+  color: var(--danger);
+  font-weight: var(--fw-medium);
+}
+
+/* 红灯的人话：独占整行（从第 2 列起），允许折行 —— 这条是用户真正要读的 */
+.amdiag-hint {
+  grid-column: 2 / -1;
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  line-height: var(--lh-normal);
+  white-space: normal;
+}
+
+/* —— 底部：复制诊断文本 —— */
+.amdiag-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.amdiag-copy {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.amdiag-copy:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.amdiag-copy:disabled {
+  color: var(--text-3);
+  border-color: var(--hairline);
+  cursor: default;
+}
+
+.amdiag-tip {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 窄窗（< 320px）时把「值」换到第二行，避免名称与值互相挤压 */
+@media (max-width: 320px) {
+  .amdiag-row {
+    grid-template-columns: 8px 1fr;
+  }
+
+  .amdiag-value {
+    grid-column: 2 / -1;
+    justify-self: start;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .amdiag-hint {
+    grid-column: 2 / -1;
+  }
+}

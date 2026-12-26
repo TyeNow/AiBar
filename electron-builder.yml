@@ -1,0 +1,82 @@
+appId: com.aibar.app
+productName: AiBAR
+copyright: Copyright © 2026 NOW
+
+directories:
+  # V1.0.0-alpha：**每次构建都要用全新的目录名**。
+  # electron-builder 会先清空上一轮的 win-unpacked；安全删除守卫可能拒绝该操作，
+  # 因此为本次版本使用全新的输出目录。
+  output: release-Valpha-fix16
+  buildResources: build
+
+# V1.8.5：指向「精简版」electron 分发目录（scripts/trim-electron-dist.mjs 生成）。
+# 两件事一起做：① 跳过 electron-builder 从 GitHub 下载（本机直连超时）；
+#              ② 只带 zh-CN / en-US 两种语言包 —— electron 自带 55 个语言包共 49MB，
+#                 而 electron-builder 自带的 electronLanguages 是「复制完再删」，
+#                 会撞上 safe-delete 守卫的批量删除闸门（构建直接失败）。
+electronDist: build/electron-dist-min
+
+# V1.8.5 瘦身：Electron 自带 50 种语言包，locales 目录解压后占 49MB。
+# 只留中英文（界面语言 + 英文兜底），其余 48 种在打包时剔除。
+electronLanguages:
+  - zh-CN
+  - en-US
+
+# NSIS 压缩等级用 maximum（安装包体积换打包时间，装机时解压更快）
+compression: maximum
+
+files:
+  # 白名单式打包：只有下面几条会被收进 app.asar。
+  # V1.8.5 起就是白名单，所以 docs/ tests/ artifacts/ shots/ scripts/ *.md 天然不进包
+  # （package.json 的 main 指向 dist-electron/main/main.js，运行时不需要 scripts/）。
+  # 后面几条 ! 是显式否定：将来若有人加了宽泛的 include，这几类也不会被误打进去。
+  - dist-electron/**/*
+  - dist/renderer/**/*
+  # V1.8.5：运行时只用得到托盘图标（main.ts:250 读 asar 内的 build/tray.png）。
+  # 原来这里是 build/**/*，把 3.2MB 的 wallpapers 重复打进 asar 一遍
+  # （wallpapers 真正生效的路径是 resources/wallpapers，见 extraResources）。
+  - build/tray.png
+  - package.json
+  - '!**/*.map'
+  - '!**/*.md'
+  - '!**/{docs,tests,artifacts,shots,scripts}/**'
+
+# V1.3 配套壁纸：复制到安装目录 resources/wallpapers（asar 内路径无法被 shell.openPath 打开）
+extraResources:
+  - from: build/wallpapers
+    to: wallpapers
+  # V1.8.5：版本号文件放在 asar 之外 —— 打包后 app.getVersion() 返回的是 exe 文件版本（0.0.0），
+  # 运行时从 resources/version.json 读才靠谱（由 scripts/write-version.mjs 从 package.json 派生）。
+  - from: build/version.json
+    to: version.json
+
+win:
+  # fix3：交接包里没有 build/icon.png，从上一版产物里取回的官方图标（.ico）
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-Setup-Valpha-fix16.${ext}
+  # Linux 交叉打包：rcedit / signtool 需要 wine，沙箱里没有会直接 fail。
+  # 关掉 exe 资源编辑与内置签名，签名改由打包后用 osslsigncode 显式完成（可校验）。
+  signAndEditExecutable: false
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: AiBAR
+  deleteAppDataOnUninstall: false
+  # R15 瘦身（**单项最大的一刀，-10.2MB**）：
+  # electron-builder 默认 differentialPackage=true，为了让 electron-updater 做增量更新，
+  # 它会把 app 载荷按「差分友好」参数打包 ——
+  #   configureDifferentialAwareArchiveOptions(): dictSize=1MB、solid=false、compression=normal。
+  # 结果是一个 26 个独立块、1MB 字典的 7z（实测 106.1MB）；
+  # 同样的内容按常规参数（solid + 64MB 字典 + mx=9）只要 95.9MB。
+  # 本项目没有接 electron-updater（package.json 无依赖、yml 无 publish 段），
+  # 增量更新根本不存在，这份代价是纯白交的。关掉差分即可拿回 10MB。
+  differentialPackage: false
+
+asar: true
