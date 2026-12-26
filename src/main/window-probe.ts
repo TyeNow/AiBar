@@ -281,9 +281,13 @@ const SCRIPT_NAME = 'aibar-window-probe.ps1';
  * 而检测是每 3 秒一轮——每次都 spawn 等于让 CPU 一直跑在 100% 边缘，
  * 老师放 PPT 动画必然掉帧。
  *
- * 所以脚本自己是一个 `while` 循环：**启动一次**把 C# 编译好，之后每 1.5 秒
+ * 所以脚本自己是一个 `while` 循环：**启动一次**把 C# 编译好，之后每 2 秒
  * 只做一次枚举并把整帧推给 stdout。Node 侧按 `#END#` 切帧，永远只读最新一帧，
  * 检测循环本身变成纯内存读取。
+ *
+ * Vbeta-fix14：帧间隔由 1.5s 放宽到 2s。教学一体机上开着 EasiNote、多个 Electron
+ * 应用与 500+ 幽灵设备，单次全量 EnumWindows 并不便宜；消费端 detector 才 3s 轮询、
+ * 帧过期阈值 12s，2s 一帧仍有 6 帧余量，识别时效无损，单进程 CPU 约降 25%。
  *
  * 帧格式：若干 `W|…` / `M|…` 行 + 一行 `#END#` 作为分隔。
  *
@@ -427,7 +431,7 @@ while ($true) {
     # 不加这个开关时脚本是常驻的，用 execFile 直接跑会一直挂着直到超时被杀，
     # 表现是 ok=false 且 stderr 为空（进程被 SIGKILL，没机会写错误）。
     if ($Once) { break }
-    Start-Sleep -Milliseconds 1500
+    Start-Sleep -Milliseconds 2000
 }
 `;
 
@@ -568,8 +572,18 @@ export class WindowProbeService {
   private lastError: string | null = null;
   private gaveUp = false;
 
+  /**
+   * 逻辑运行态：正在跑 **或** 正在等待重启都算「在跑」。
+   *
+   * Vbeta-fix14（性能根治）：旧实现只看 `this.child`，进程崩溃后 child 被清空、
+   * 但 restartTimer 已排队 3s 后重启。DetectorService.tick() 每 3s 调一次 start()，
+   * 在这 3s 空窗里看到 isRunning()==false 就再 spawn 一个，于是
+   * 「restartTimer 补一个 + tick 补一个」两条路径同时活着，越积越多——
+   * 这正是诊断报告里「杀1补2、杀2补3、每个各吃1.3核」的机制。
+   * 把重启等待期纳入运行态后，tick 在空窗期不会再重复拉起，从根本上杜绝孤儿进程。
+   */
   isRunning(): boolean {
-    return this.child !== null;
+    return this.child !== null || this.restartTimer !== null;
   }
 
   /** 探针已经彻底放弃（连续崩溃 / 平台不支持）——调用方据此决定是否回退 */
@@ -589,7 +603,10 @@ export class WindowProbeService {
   }
 
   start(): void {
-    if (this.child) return;
+    // 幂等：已有子进程，或正在等重启 → 都不再拉起新的。
+    // 「正在等重启」也算运行态，见 isRunning() 的 fix14 说明：
+    // 漏掉这一条会让 tick() 在崩溃空窗期重复 spawn，制造孤儿 PowerShell。
+    if (this.child || this.restartTimer) return;
     if (process.platform !== 'win32') {
       this.gaveUp = true;
       this.lastError = 'non-win32';
@@ -598,6 +615,7 @@ export class WindowProbeService {
     this.stopped = false;
     this.gaveUp = false;
     this.restarts = 0;
+    this.lastError = null;
     this.spawn();
   }
 
@@ -664,9 +682,14 @@ export class WindowProbeService {
         this.lastError = this.lastError ?? 'probe-exited-repeatedly';
         return;
       }
+      // 防重复：若已有别的重启路径（例如外部 start）抢先拉起了 child，
+      // 就不再补第二个，否则同一 service 会同时挂多个 PowerShell。
+      if (this.restartTimer) clearTimeout(this.restartTimer);
       this.restartTimer = setTimeout(() => {
         this.restartTimer = null;
-        if (!this.stopped) this.spawn();
+        // 到期瞬间再确认一次：期间可能已 stop()，或被 start() 拉起了新 child
+        if (this.stopped || this.child) return;
+        this.spawn();
       }, RESTART_DELAY_MS);
     });
   }

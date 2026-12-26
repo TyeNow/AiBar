@@ -414,11 +414,17 @@ test('接线：主进程走 runAiScene（读题生成），不再残留选题主
   assert.doesNotMatch(ipc, /parseAiLabPick/, '选题解析必须移除');
 });
 
-test('接线：点球双段式——先给内置画面，再后台按题生成覆盖', () => {
+test('接线：生成中只弹小窗，生成结束必有可验证的实验台（Vbeta-fix4）', () => {
   const ipc = read('src/main/ipc.ts');
   const open = ipc.slice(ipc.indexOf('function handleOpenLab'));
-  assert.match(open, /windows\.showLab\(pending\)/, '必须先推可玩的会话，避免空白等待');
-  assert.match(open, /void runAiScene\(deps, gen, signal\)\.then/, '必须后台生成（fix16：带可取消的代次）');
+  assert.doesNotMatch(open, /windows\.showLab\(pending\)/, '不许再抢先弹内置实验大窗');
+  assert.match(open, /showLabProgress\(/, '生成期间显示「生成中」小窗');
+  // fix4：失败也必须落到一个可玩窗口，否则老师点完球「窗口都消失了，验证都没法」
+  assert.match(open, /if \(labSession\) windows\.showLab\(labSession\)/, '生成结束（含失败）都要开实验台');
+  assert.doesNotMatch(open, /if \(r\.ok && labSession\)/, '不能只在成功时开窗');
+  assert.match(open, /void runAiScene\(deps, gen, signal, forceRefresh\)/, '必须后台生成（fix16 代次 + fix6 强制刷新）');
+  assert.match(open, /\.then\(settle\)/, '成功与失败统一收口到 settle');
+  assert.match(open, /labGeneratingPending = false/, '收尾必须无条件复位，状态机不能卡在生成中');
   assert.match(open, /labAutoAi !== false/, '必须受开关控制');
   // 失败分支不得清空当前实验
   assert.doesNotMatch(open, /catch[\s\S]{0,200}labSession = base/, '失败时不能把实验清回内置');

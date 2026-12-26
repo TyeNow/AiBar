@@ -25,6 +25,26 @@ import { compileExpr, EXPR_FUNCTION_NAMES, FN_ALIASES } from './lab-expr';
 import type { LabParamSpec, LabSubject } from './lab-spec';
 import { snapOptionValue } from './lab-spec';
 import { COMPOSITE_KINDS, COMPOSITE_HELP, COMPOSITE_EXAMPLES, normComposite, normalizeCompositeKind } from './lab-primitives';
+/**
+ * Vbeta-fix1：2D 平面场景（电路图 / 平面几何 / 受力图 / 函数图像…）。
+ * 3D 与 2D 共用同一份 LabSceneSpec 外壳，由 `view` 字段分流；
+ * 老场景没写 view 时一律按 3D 处理，零迁移成本。
+ */
+import { validateLabPlaneSpec, repairCircuitPlane, planePromptSection, type LabPlaneSpec } from './lab-plane';
+import { pruneSceneParams, rescueSceneView, stripMarkup } from './lab-scene-rescue';
+import { prepPlaneForValidation, removeDeadParams } from './lab-audit';
+import {
+  validateDrag3D,
+  drag3DPromptSection,
+  type LabDrag3DSpec,
+  type DragExprVec3,
+} from './lab-drag3d';
+/**
+ * Vbeta-fix11：动态仿真失控检测需要干跑 RK4。lab-sim 对 lab-scene 只做 `import type`
+ * （编译期擦除），这里引入运行时会形成「lab-scene → lab-sim（→ lab-scene 仅类型）」，
+ * 没有运行时循环依赖。
+ */
+import { advanceScene, sceneReadouts, initialSceneState } from './lab-sim';
 
 /** 数字或表达式字符串。表达式里可用参数、状态变量、`t` 与白名单函数 */
 export type ExprLike = number | string;
@@ -202,6 +222,21 @@ export interface LabSceneSpec {
    * 带上这个标记，二次校验改用展开上限，并且不再重新探测定性读数，保证校验幂等。
    */
   expanded?: true;
+  /**
+   * Vbeta-fix1：视图形态。'3d'（缺省）= Three.js 透视实验；'2d' = 本地内联 SVG 平面实验。
+   * 由模型按题目自己判断（电路图/平面几何 → 2d，立体结构 → 3d）。
+   */
+  view?: '2d' | '3d';
+  /** view==='2d' 时的平面场景声明；3D 场景为 undefined */
+  plane?: LabPlaneSpec;
+  /**
+   * Vbeta-fix1：3D 场景的图上可拖手柄声明（化学键长 / 键角 / 原子间距 / 动点…）。
+   *
+   * 刻意放在顶层而不是 LabObjectSpec 上：expandOneObject() 会把复合原语摊成几十条
+   * 基础物体，挂在原对象上的字段会被丢掉、下标也会漂移。顶层声明自带世界坐标，
+   * 由渲染层生成可见手柄，拖手柄改参数，引用该参数的物体表达式自然跟着动。
+   */
+  drags?: readonly LabDrag3DSpec[];
 }
 
 export type SceneParseResult =
@@ -213,6 +248,8 @@ const MAX_OBJECTS = 48;
 const MAX_EXPANDED_OBJECTS = 260;
 const MAX_PARAMS = 6;
 const MAX_READOUTS = 6;
+/** Vbeta-fix1：3D 拖动手柄上限，与参数上限同量级，避免画面上一堆黄球 */
+const MAX_DRAGS = 6;
 const MAX_STATE = 4;
 const MAX_LINE_POINTS = 120;
 
@@ -224,10 +261,13 @@ function asFinite(v: unknown, fallback: number): number {
 
 function asText(v: unknown, max: number, fallback = ''): string {
   if (typeof v !== 'string') return fallback;
-  // 去掉控制字符，避免把终端控制序列塞进界面
-  // eslint-disable-next-line no-control-regex
-  const clean = v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
-  return clean.slice(0, max);
+  /**
+   * Vbeta-fix2 真机反馈：模型把读数名写成 `R<sub>总</sub>`，旧实现只删控制字符，
+   * React 于是把 `<sub>` 当纯文本显示，读数卡被拆成「R<sub>」「总</sub>」两行。
+   * stripMarkup() 把下标转成 Unicode（R₁）、上标转成 x²、其余标签与实体去掉，
+   * 同时保留原有的控制字符清理与长度截断。
+   */
+  return stripMarkup(v, max);
 }
 
 function asExprLike(v: unknown): ExprLike | null {
@@ -492,7 +532,7 @@ function guessAutoParam(key: string): LabParamSpec {
  */
 export function validateLabSceneSpec(
   raw: unknown,
-  opts: { strictVars?: boolean; requireRich?: boolean } = {},
+  opts: { strictVars?: boolean; requireRich?: boolean; rescued?: boolean } = {},
 ): SceneParseResult {
   const strictVars = opts.strictVars !== false;
   const requireRich = opts.requireRich === true;
@@ -509,6 +549,78 @@ export function validateLabSceneSpec(
   const principle = asText(o.principle, 200, '');
   const hint = asText(o.hint, 120, '');
 
+  /**
+   * Vbeta-fix1：2D 平面场景分流。
+   *
+   * 这一步必须放在 3D 的「params / objects 非空」校验**之前**：一张标准串联电路图
+   * 没有 3D 物体、也没有「体/面类实体」，若走 3D 的 requireRich 会被整份打回，
+   * 老师白等两轮视觉模型。2D 用自己的宽松门槛（有元件即可），并由本地渲染 SVG。
+   *
+   * 同时兼容两种输入形态：模型原始输出（plane 里带 elements）与已经归一过的 spec
+   * （主进程 recheck / 渲染层 strictVars 会把上一轮的 spec 再传进来），保证校验幂等。
+   */
+  if (o.view === '2d' || (o.plane && typeof o.plane === 'object' && !Array.isArray(o.plane))) {
+    const src: Record<string, unknown> =
+      o.plane && typeof o.plane === 'object' && !Array.isArray(o.plane)
+        ? (o.plane as Record<string, unknown>)
+        : o;
+    const merged: Record<string, unknown> = {
+      ...src,
+      params: (Array.isArray(o.params) && o.params.length > 0 ? o.params : src.params) ?? [],
+      readouts: (Array.isArray(o.readouts) && o.readouts.length > 0 ? o.readouts : src.readouts) ?? [],
+    };
+    // Vbeta-fix9：2D 链路补「未声明变量 → 自动补参」，与 3D 链路（lab-scene.ts:881-898）
+    // 行为对齐。否则模型写了 `expr:"m*g"` 却漏声明 m/g 时，2D 整条丢掉该读数，3D 却保留。
+    // R13：motion.state 变量由仿真内核提供值，不能补成题目参数（多一个永远拖不动的死滑块），
+    // 否则读数里写 state 变量（提示词鼓励的写法）反而被误判为「题目常量」。
+    const briefText = [o.brief, o.principle, o.hint].filter((x) => typeof x === 'string').join(' ');
+    const motionRaw = src.motion ?? o.motion;
+    const rawState = motionRaw && typeof motionRaw === 'object' && !Array.isArray(motionRaw)
+      ? (motionRaw as Record<string, unknown>).state
+      : null;
+    const stateNames = Array.isArray(rawState)
+      ? (rawState as unknown[]).filter((s): s is string => typeof s === 'string')
+      : [];
+    const prepped = prepPlaneForValidation(merged, briefText, stateNames);
+    for (const n of prepped.note) warnings.push(n);
+    const r = validateLabPlaneSpec(prepped.merged, { requireRich, extraVars: stateNames });
+    if (!r.ok) return { ok: false, reason: `2D 场景校验未通过：${r.reason ?? '结构不完整'}` };
+    // Vbeta-fix8：电路物理救援 —— 把脱节的滑片接回电路（仅对「滑片未驱动任何读数」的电路生效）
+    let plane = r.spec;
+    const repaired = repairCircuitPlane(r.spec);
+    if (repaired.changed && repaired.note) {
+      plane = repaired.spec;
+      warnings.push(repaired.note);
+    }
+    const m = src.motion ?? o.motion;
+    let motion: LabMotionSpec | null = null;
+    if (m && typeof m === 'object' && !Array.isArray(m)) {
+      const mo = m as Record<string, unknown>;
+      const st = Array.isArray(mo.state) ? mo.state.slice(0, 4).map((s) => asText(s, 20)).filter(Boolean) : [];
+      const dv = Array.isArray(mo.derivs) ? mo.derivs.slice(0, 4).map((s) => asText(s, 240)).filter(Boolean) : [];
+      const ini = Array.isArray(mo.init) ? mo.init.slice(0, 4).map((v) => asExprLike(v) ?? 0) : st.map(() => 0);
+      if (st.length > 0 && st.length === dv.length) {
+        motion = { state: st, init: ini, derivs: dv, ...(typeof mo.stop === 'string' ? { stop: mo.stop.slice(0, 160) } : {}) };
+      }
+    }
+    const spec: LabSceneSpec = {
+      version: 1,
+      title,
+      subject,
+      brief,
+      principle,
+      hint,
+      params: plane.paramSpecs as unknown as LabParamSpec[],
+      objects: [],
+      motion,
+      readouts: plane.readouts as unknown as LabReadoutSpec[],
+      view: '2d',
+      plane,
+      expanded: true,
+    };
+    return { ok: true, spec, warnings: [...warnings, ...r.warnings] };
+  }
+
   if (!Array.isArray(o.params)) return { ok: false, reason: '缺少 params 数组' };
   if (o.params.length > MAX_PARAMS) return { ok: false, reason: `参数最多 ${MAX_PARAMS} 个` };
   const params: LabParamSpec[] = [];
@@ -519,6 +631,44 @@ export function validateLabSceneSpec(
     if (paramKeys.has(p.key)) return { ok: false, reason: `参数名重复：${p.key}` };
     paramKeys.add(p.key);
     params.push(p);
+  }
+
+  /**
+   * Vbeta-fix1：3D 拖动手柄声明。
+   *
+   * 单条结构不合法只丢弃该手柄并记 warning，**不整份打回模型重做**：
+   * 少一个可拖手柄只是少一个交互，让老师白等一轮视觉模型才是真损失。
+   * 归一后的 spec 再被 recheck / strictVars 校验时，drags 仍是合法结构，保证幂等。
+   */
+  const drags: LabDrag3DSpec[] = [];
+  if (Array.isArray(o.drags)) {
+    const keys = [...paramKeys];
+    for (let i = 0; i < o.drags.length && drags.length < MAX_DRAGS; i += 1) {
+      const raw = o.drags[i];
+      const why = validateDrag3D(raw, keys);
+      if (why) {
+        warnings.push(`已忽略第 ${i + 1} 个 3D 拖动手柄：${why}`);
+        continue;
+      }
+      const d = raw as Record<string, unknown>;
+      const v3 = (v: unknown): DragExprVec3 | undefined =>
+        Array.isArray(v) && v.length === 3
+          ? (v.slice(0, 3).map((c) =>
+              typeof c === 'string' ? c.slice(0, 120) : Number(c),
+            ) as unknown as DragExprVec3)
+          : undefined;
+      const item: LabDrag3DSpec = { param: String(d.param).trim() };
+      const at = v3(d.at);
+      const from = v3(d.from);
+      const to = v3(d.to);
+      if (at) item.at = at;
+      if (from) item.from = from;
+      if (to) item.to = to;
+      if (d.axis === 'x' || d.axis === 'y' || d.axis === 'z') item.axis = d.axis;
+      if (typeof d.span === 'number' && Number.isFinite(d.span) && d.span > 0) item.span = Math.min(12, d.span);
+      if (typeof d.label === 'string' && d.label.trim()) item.label = d.label.trim().slice(0, 40);
+      drags.push(item);
+    }
   }
 
   if (!Array.isArray(o.objects) || o.objects.length === 0) return { ok: false, reason: '至少要有一个物体' };
@@ -676,7 +826,7 @@ export function validateLabSceneSpec(
         });
         continue;
       }
-      const probe = compileExpr(expr);
+      const probe = compileExpr(expr, 'arith', [...paramKeys]);
       if (!probe.ok) {
         const tr = parseTextReadout(expr);
         if (tr) {
@@ -752,7 +902,7 @@ export function validateLabSceneSpec(
   const MAX_AUTO_PARAMS = 12;
   const autoAdded: string[] = [];
   for (const { where, src, mode } of exprs) {
-    const c = compileExpr(src, mode ?? 'arith');
+    const c = compileExpr(src, mode ?? 'arith', [...paramKeys]);
     if (!c.ok) return { ok: false, reason: `${where} 表达式有误：${c.error}` };
     if (!strictVars) continue;
     for (const v of c.expr.vars) {
@@ -804,7 +954,7 @@ export function validateLabSceneSpec(
     const richSolids = objects.filter((ob) => SOLID_KINDS.includes(ob.kind));
     let referencesParam = false;
     for (const r of readouts) {
-      const c = r.text ? compileExpr(r.text.when, 'cond') : compileExpr(r.expr);
+      const c = r.text ? compileExpr(r.text.when, 'cond', [...paramKeys]) : compileExpr(r.expr, 'arith', [...paramKeys]);
       if (c.ok && [...c.expr.vars].some((v) => paramKeys.has(v))) {
         referencesParam = true;
         break;
@@ -842,11 +992,21 @@ export function validateLabSceneSpec(
     }
   }
 
+  const builtSpec: LabSceneSpec = {
+    version: 1, title, subject, brief, principle, hint, params, objects, motion, readouts,
+    // 模型明确判成 3D 时把结论留在 spec 里（老师要求「按题智能判断视图」，
+    // 不该被本地悄悄丢掉）；老场景不写 view 仍按 3D 处理，零迁移。
+    ...(o.view === '3d' ? { view: '3d' as const } : {}),
+    ...(drags.length > 0 ? { drags } : {}),
+    expanded: true,
+  };
   return {
     ok: true,
     // expanded:true 让后续两次校验（主进程 recheck / 渲染层 strictVars）走展开上限，
     // 并且不再重复展开复合原语 —— 同一份 spec 校验 N 次结果必须一致。
-    spec: { version: 1, title, subject, brief, principle, hint, params, objects, motion, readouts, expanded: true },
+    // 注：死控件剔除不在这里做（这里也是 recheck 入口，重复剔除会误删救援层保留的合法参数），
+    // 统一在 parseLabSceneSpec 解析边界只跑一次（见下方）。
+    spec: builtSpec,
     warnings,
   };
 }
@@ -1125,16 +1285,97 @@ function looseParseJson(text: string): { ok: true; value: unknown } | { ok: fals
 }
 
 /**
+ * Vbeta-fix11：动态仿真失控检测。
+ *
+ * 模型偶尔会把真实极端常量（电子电荷 e≈1.6e-19、电子质量 m≈9.1e-31）直接塞进 motion
+ * 导数，或忘了让周期驱动依赖 t（写成恒定加速度），导致 RK4 积分出的速度 / 位移以
+ * 1e11~1e31 量级单调发散——画面里电子瞬间飞出宇宙、读数全是物理上不可能的垃圾数
+ * （速度超过光速 3e8、位移远超板间距）。这类题物理没算错，但仿真尺度失控，教学上一文不值。
+ *
+ * 做法：干跑一段仿真（最多 ~8 秒、约 160 步），跟踪所有读数与状态分量的最大绝对值，
+ * 若超过物理 / 几何合理上界则判为失控，返回中文告警（拼进实验说明，老师看得到）。
+ */
+const C_LIGHT = 2.998e8;
+function checkMotionRunaway(spec: LabSceneSpec): string | null {
+  if (!spec.motion || spec.motion.state.length === 0) return null;
+  const params: Record<string, number> = {};
+  for (const p of spec.params) params[p.key] = typeof p.def === 'number' ? p.def : Number(p.def);
+  let state = initialSceneState(spec, params);
+  let t = 0;
+  const dt = 0.05;
+  const STEPS = 160;
+  let maxAbs = 0;
+  for (let i = 0; i < STEPS; i += 1) {
+    state = advanceScene(spec, params, state, t, dt);
+    t += dt;
+    const ro = sceneReadouts(spec, params, state, t);
+    let local = 0;
+    for (const r of ro) {
+      const v = typeof r.value === 'number' ? Math.abs(r.value) : 0;
+      if (v > local) local = v;
+    }
+    for (const s of state) {
+      const v = Number.isFinite(s) ? Math.abs(s) : 0;
+      if (v > local) local = v;
+    }
+    if (local > maxAbs) maxAbs = local;
+    // 已经明显失控，无需继续空跑
+    if (maxAbs > 1e10) break;
+  }
+  if (maxAbs > 1e8) {
+    const mag = maxAbs.toExponential(1);
+    return (
+      `仿真量级疑似失控：运动方程产生的速度/位移达到 ${mag} 量级` +
+      `（速度超过光速、位移远超场景尺度都是不可能的）。` +
+      `常见原因是 motion 导数误用了真实极端常量（如电子电荷 e、电子质量 m），` +
+      `或周期驱动漏写了随 t 变化的项（如 cos(2*pi*t/T)）。` +
+      `建议改用示意归一化参数（加速度幅值 a0=1~20、周期 T 用秒），并让驱动随时间交变。`
+    );
+  }
+  return null;
+}
+
+/**
  * 解析模型回复 → 场景 spec。
  *
  * 与 fix5 的 `parseAiLabPick` 一样先做代码特征拒绝，但**不再要求 id 命中白名单**——
  * 这正是老师指出的问题：题目是斜面加滑轮，白名单只会给单摆。现在换成语义校验：
  * 结构合法、表达式可编译、变量都声明过、数量和数值有界。
  */
-export function parseLabSceneSpec(raw: string, opts: { requireRich?: boolean } = {}): SceneParseResult {
+export function parseLabSceneSpec(
+  raw: string,
+  opts: { requireRich?: boolean; rescuePlane?: boolean } = {},
+): SceneParseResult {
   if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, reason: '模型没有回复内容' };
   const cleaned = raw.replace(/```(?:json|javascript|js)?/gi, '').trim();
-  if (/\bfunction\b|=>|<script|<svg|<html|eval\s*\(|new\s+Function|javascript:|import\s+|require\s*\(/i.test(cleaned)) {
+  /**
+   * Vbeta-fix5：只拦「真的能执行的代码构造」，不再按裸单词枪毙整份回复。
+   *
+   * 旧守卫写了 `\bfunction\b`，结果 `Graph of quadratic function y = a*x^2 ...`
+   * 这种**初中数学最常见的英文题干**被整份拒绝 —— 老师要求「任何理科题目都
+   * 能拿出题目」，英文函数题也算。这里把 function 收紧到函数定义形态：
+   *   `function(` / `function* ` / `function f(x) {` / `function{`
+   * 而 `quadratic function`、`the function f(x) = ...`（数学表述，没有函数体）
+   * 都不再命中。其余标记 / eval / new Function / import / require 保持原样。
+   *
+   * 安全边界不在这条正则上：所有文本都过 stripMarkup，SVG 由 lab-plane.ts
+   * 本地生成，表达式只走 compileExpr，全链路没有 eval / new Function，
+   * 所以「放行一个英文单词」不等于「放行一段可执行代码」。
+   */
+  const CODE_SMELLS: readonly RegExp[] = [
+    /\bfunction\s*(?:\*|\(|\{)/,
+    /\bfunction\s+[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{/,
+    /=>/,
+    /<script/i,
+    /<svg/i,
+    /<html/i,
+    /eval\s*\(/i,
+    /new\s+Function/i,
+    /javascript:/i,
+    /import\s+/i,
+    /require\s*\(/i,
+  ];
+  if (CODE_SMELLS.some((re) => re.test(cleaned))) {
     return { ok: false, reason: '回复里含代码或标记语言，已拒绝（只接受声明式场景 JSON）' };
   }
   const candidates = balancedJsonObjects(cleaned);
@@ -1155,8 +1396,52 @@ export function parseLabSceneSpec(raw: string, opts: { requireRich?: boolean } =
       bestParseErr = p.error;
       continue;
     }
-    const r = validateLabSceneSpec(p.value, { requireRich: opts.requireRich });
-    if (r.ok) return r;
+    /**
+     * Vbeta-fix2：视图纠偏只在**生产生成链路显式开启**（runAiScene 的云端 / 本地两处
+     * 传 rescuePlane:true）。校验层本身默认不开 —— 否则历史回归样本里那些正确的 3D
+     * 场景（磁场题、单摆、方程结论）会因为文本里顺带出现「电阻 / 动点 / 三角形」
+     * 被误判成 2D，把 objects 清空，等于用兜底逻辑毁掉正常结果。
+     *
+     * 开启后覆盖云端生成、社区精确命中、同题缓存、本地直连四条入口：线上云端 system
+     * 仍是纯 3D 规范，模型 / 旧缓存仍可能给电路题吐 3D 空壳，rescueSceneView() 按题意
+     * 换成可拖 2D 图，模型算好的参数与读数原样复用。已是 2D 或实质立体场景不干预。
+     */
+    /**
+     * Vbeta-fix6：先按题干剔除凭空造的参数（题目写「不计重力」却给 g、
+     * 「沿垂直于电场方向射入」却给初始角 θ），再做视图纠偏与校验。
+     * 纯本地、只动 params，读数表达式一个字不改。
+     */
+    const pruned = pruneSceneParams(p.value);
+    const rescue = opts.rescuePlane === true ? rescueSceneView(pruned.scene) : null;
+    const r = validateLabSceneSpec(rescue ? rescue.scene : pruned.scene, {
+      requireRich: opts.requireRich,
+      rescued: !!(rescue && rescue.rescued),
+    });
+    if (r.ok) {
+      // Vbeta-fix9：死控件剔除**只在这里做一遍**（解析边界），不在 validateLabSceneSpec 里做 ——
+      // 后者也是主进程 / 渲染层 recheck 的入口，重复剔除会误删救援层为「平行板题保留板长 L」这类合法参数。
+      // 救援重建的场景（rescueSceneView 已按题精选过 params）跳过，尊重其保留意图。
+      let spec = r.spec;
+      const auditWarn: string[] = [];
+      if (!rescue?.rescued) {
+        const bt = [r.spec.brief, r.spec.principle, r.spec.hint].filter((x) => typeof x === 'string').join(' ');
+        const dead = removeDeadParams(spec, bt);
+        if (dead.removed.length) {
+          auditWarn.push(`已移除 ${dead.removed.length} 个无用参数（不被任何读数或几何引用，且题干未提及）：${dead.removed.join('、')}`);
+          spec = dead.spec as unknown as LabSceneSpec;
+        }
+        // Vbeta-fix11：动态仿真失控检测（真实极端常量 / 周期驱动漏写 t 依赖都会触发）
+        const runaway = checkMotionRunaway(spec);
+        if (runaway) auditWarn.push(runaway);
+      }
+      const extra = [
+        ...(rescue?.rescued ? [rescue.reason] : []),
+        ...(pruned.dropped.length ? [`已按题干去掉无关参数：${pruned.dropped.join('、')}`] : []),
+        ...auditWarn,
+      ];
+      const finalResult = { ...r, spec, warnings: [...r.warnings, ...extra] };
+      return finalResult;
+    }
     reasons.push(r.reason);
   }
   /**
@@ -1214,6 +1499,11 @@ const EXPR_ALIAS_LINE = Object.entries(FN_ALIASES)
 
 export function buildSceneSystemPrompt(): string {
   return [
+    // Vbeta-fix1：2D/3D 判断规则与 2D 写法放在最前面，模型先决定视图再读 3D 细则
+    planePromptSection(),
+    '',
+    '════════ 以下为 3D 场景写法（view:"3d" 时使用；view:"2d" 时不必写 objects）════════',
+    '',
     '你在为中学课堂生成一个「3D 可互动实验」，用来演示屏幕上那道具体题目。',
     '你不是在写代码，也不输出任何 HTML / SVG / JavaScript。你只输出一份 JSON，',
     '由本地程序解析后真实渲染（Three.js）并用数值积分求解。',
@@ -1287,6 +1577,23 @@ export function buildSceneSystemPrompt(): string {
     '· 符号阵列（glyph / lattice / field）的格点间距 ≥ 1，不要把 4 个 × 全堆在同一坐标。',
     '· label 字号固定，坐标离太近必然互相盖住；宁可少标几个，也要让几何露出来。',
     '',
+    '【动态仿真尺度：motion 的导数与读数也要「示意归一化」，否则数值会炸】',
+    '· 坐标用示意单位，motion 的**数量级同样要用示意单位**，不要直接搬真实极端常量进导数。',
+    '  反面：电子在交变电场中运动，若把 e=1.6e-19、m=9.1e-31 直接写进 motion 导数，',
+    '  加速度会达到 1e11 量级、速度超过光速、位移远超板间距——画面里电子瞬间飞出宇宙，',
+    '  读数全是物理上不可能的垃圾数。正确做法：用示意归一化参数（如「加速度幅值 a0 = 1~20」、',
+    '  「周期 T」用秒），让仿真在几秒内、几单位尺度内看得清；题目要的真实数值放进 readouts 表达式。',
+    '· **周期 / 交变驱动必须让导数依赖 t**，否则会退化成单向匀加速、物体一去不回。',
+    '  例：交变电场里的往复运动写 "derivs":["v","a0*cos(2*pi*t/T)"]（或 a0*sign(cos(2*pi*t/T))），',
+    '  电子才会来回振荡；若写成常量 "a0" 则电子一路加速飞出场景。',
+    '· 简谐 / 阻尼振动同理：derivs 里必须含状态变量（如 "-kk*x"、"-bb*v"），只有常数会发散。',
+    '· **参数名不要与内置常量重名**（pi e mu0 eps0 c G k h 都是被保留的内置常量）：',
+    '  电子电荷用 e0 / q / qe（别用 e，会被欧拉数 e≈2.718 覆盖）、弹簧劲度用 kk / stiff（别用 k，会被玻尔兹曼常量覆盖）、',
+    '  万有引力常量用 G0（别用 G）。用重名参数名会导致物理静默错乱、仿真发散，本地校验已让「声明过的参数」优先于同名常量，',
+    '  但最好从源头避开。',
+    '· 自检：跑一下心里预期——若 t=1s 时速度已 > 1e6、位移已 > 场景十几单位，就是量级失控，',
+    '  立刻改回示意归一化参数，并改用不与内置常量重名的参数名。本地校验会检测并把「疑似失控」提示出来，但最好第一次就别写错。',
+    '',
     '【「具象」的判定：学生能看出、数出题目里的东西 —— 只示范组件用法，不是题型对应表】',
     '同一个 polyhedron 既能搭正方体截面、也能搭分子骨架、还能搭晶胞；同一个 glyph 既能画 × / ⊙ 磁场、',
     '也能画正负电荷、Lewis 电子点。别记「哪科用哪个」，按这道题**真实存在的结构**自由组合：',
@@ -1298,6 +1605,8 @@ export function buildSceneSystemPrompt(): string {
     '  环形磁感线用 ring 或 field 的箭头阵列，测量点用 sphere，读数给 B / Φ / ε；',
     '  要能看出方向分布，而不是写「磁场方向如图」。',
     '· 有函数关系 → curve 画曲线、surface 画曲面，配 measure 标出题目问的那段长度 / 面积。',
+    '',
+    drag3DPromptSection(),
     '',
     '学科诚实性（物理 / 数学 / 化学 / 生物都适用）：',
     '· **把题目里真实存在的结构画出来**：立体几何的顶点棱面用 polyhedron，分子原子球用 polyhedron 的 balls 或 lattice，',
@@ -1339,7 +1648,12 @@ export function buildSceneUserPrompt(subjectLabel: string | null, extra: string)
     subjectLabel ? `当前科目是「${subjectLabel}」。` : '当前没有课表科目，按屏幕内容判断学科。',
     extra ? `补充信息：${extra}` : '',
     '请仔细读屏幕截图里的题目（题干、已知条件、所求量），为**这道具体的题**实时生成实验：',
-    '先判断学科（物理 / 数学 / 化学 / 生物），再按题目独有的结构挑 3 种以上组件组合，不要套用任何固定实验。',
+    '第一步先判断视图并写进 JSON：电路图 / 平面几何 / 受力图 / 光路图 / 函数图像 / 流程图写 "view":"2d" 并填 plane；',
+    '立体几何 / 分子构型 / 晶胞 / 三维场与双螺旋写 "view":"3d" 并填 objects。判断错视图等于整份答错。',
+    '2D 场景里凡是有滑片、动点、开关、液面、可移动对象，都要在 draggables 里声明，让老师能直接在图上拖。',
+    '3D 场景里凡是能动的结构（化学键长 / 键角 / 原子间距 / 动点 / 滑片），都要在顶层 drags 里声明，',
+    '老师能直接拖 3D 图上的黄色手柄；被拖的参数要同时被物体坐标表达式与读数引用，拖了才看得见变化。',
+    '先判断学科（物理 / 数学 / 化学 / 生物），再按题目独有的结构挑组件组合，不要套用任何固定实验。',
     '立体几何画顶点棱面与截面，分子画原子球与键角，函数画曲线或曲面，磁场画圆环与方向符号——',
     '画面必须由这道题决定，换个题就该是另一套结构。',
     '坐标用示意单位：题目里的 0.1 m / 1.09 Å / 2 A 放进 params 与读数公式，画面上关键点之间隔开 1~3 个单位，',

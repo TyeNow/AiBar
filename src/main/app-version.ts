@@ -54,11 +54,11 @@ export function appVersion(): string {
 }
 
 /**
- * 对外**展示**用的版本名（V1.0.0-alpha）。
+ * 对外**展示**用的版本名（Vbeta-fix[N]，当前 Vbeta-fix8）。
  *
  * 为什么与 `appVersion()` 分开：
- * - `package.json` 的 `version` 必须是合法 semver（`1.0.0-alpha`），否则 npm / electron-builder
- *   直接构建失败；但老师看到的版本名是 `Valpha`。
+ * - `package.json` 的 `version` 必须是合法 semver（当前 `1.0.0-beta.8`），否则 npm /
+ *   electron-builder 直接构建失败；但老师看到的版本名是 `Vbeta-fix8` 这种形式。
  * - 所以内部保留 semver 给工具链，展示值取 `displayVersion`（构建期写进 version.json 的 `display`）。
  *
  * 读不到 `display` 时回落到 `appVersion()` —— 老版本产物的 version.json 没有这个字段。

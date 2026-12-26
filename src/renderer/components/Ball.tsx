@@ -1240,6 +1240,19 @@ export function Ball(): ReactNode {
     dragSeqRef.current += 1;
     selfWriteRef.current = null;
     /**
+     * Vbeta-fix13：一轮新的拖动开始，立刻解除上一轮松手时设下的写入锁。
+     *
+     * 写入锁的本意只是挡住「上一次 pointerup 之后迟到的旧几何回写」（防松手回弹），
+     * 它的有效期 WRITE_LOCK_MS 从上次松手算起。但老师常在上次松手后几百毫秒内立刻
+     * 再按下微调（一体机上连续摆位很常见）——此时 pointerId 已经设好、位置真源重新
+     * 回到渲染层，若还留着旧锁，flushPending 会把本次拖动前几帧的位置写入一路推迟到
+     * 锁过期，表现为「刚按下就拖不动，卡一下才跟手」。
+     *
+     * 解除写锁不会让回弹回来：DOCK_CHANGED 处理器有 `dragging` 守卫（pointerId 已非空），
+     * 拖动期间的迟到广播一律不回写；RELEASE_GUARD + selfReceipt 守卫仍管松手那一刻。
+     */
+    writesLockedUntilRef.current = 0;
+    /**
      * 从按下到抬起之间强制可交互：拖动中指针会离开球体（甚至离开窗口），
      * 那一刻 DOM 命中必然失败 —— 若此时切回穿透，pointermove 就断了，球会「拖一半僵住」。
      */
@@ -1252,10 +1265,19 @@ export function Ball(): ReactNode {
     setPressed(true);
 
     if (fromEdge) {
-      // 先让主进程把细线窗换回球窗，再把它摆到触点中心（同一个 IPC 通道，顺序有保证）
+      /**
+       * Vbeta-fix13：收边拖回「按下即脱离」一步到位——把触点对应的球位 originBall 作为
+       * restoreAt 传给主进程，主进程直接把球落到这里（不再按「细线左上角+60」反推）。
+       * 旧实现主进程先摆到沿边偏移的位置、这里再 .then(writeBallPos(originBall)) 拽回，
+       * 两次 setBounds 之间那一帧就是一体机上肉眼可见的「回弹一下」。现在只有一次落位，
+       * 且落点正是手指下方，拖起来第一帧就跟手。
+       */
       void window.aibar.window
-        .command({ cmd: 'undock-ball', placement: { x: down.x, y: down.y } })
-        .then(() => writeBallPos(originBall))
+        .command({
+          cmd: 'undock-ball',
+          placement: { x: down.x, y: down.y },
+          restoreAt: originBall,
+        })
         .catch(() => undefined);
     }
 

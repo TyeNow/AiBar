@@ -351,11 +351,15 @@ test('接线：主进程 点球/托盘/设置 三条入口统一走 handleOpenLa
   assert.match(ipc, /ipcMain\.handle\(IPC\.LAB_GET_SPEC/);
   assert.match(ipc, /ipcMain\.handle\(IPC\.LAB_AI_PICK/);
   assert.match(ipc, /const fresh = localLabSession\(deps\);/, '首帧拉取必须现场造一个内置实验，不能返回 null 白屏');
-  // fix6：点球改为双段式，先推 pending（可玩的内置画面），再后台生成
-  assert.match(ipc, /windows\.showLab\(pending\);/);
+  // Vbeta-fix3：生成期间只弹小窗，不再先推 pending 大窗（老师明确要求）
+  assert.doesNotMatch(ipc, /windows\.showLab\(pending\)/, '不能再抢先弹内置实验主窗口');
+  assert.match(ipc, /showLabProgress\(/, '改成「生成中」小窗');
+  // Vbeta-fix4：失败也开内置实验台，老师才不会「点完球窗口全消失、验证都没法」
+  assert.match(ipc, /if \(labSession\) windows\.showLab\(labSession\)/, '生成结束必须开实验台');
   // fix6：AI 不再「选题」，改为「读题生成声明式场景」，解析入口随之换掉
   // fix14：启用 requireRich 严格验收，且彻底删除格式 A 选实验 / 模板兜底
-  assert.match(ipc, /parseLabSceneSpec\(raw, \{ requireRich: true \}\)/);
+  // Vbeta-fix2：本地直连链路同时显式开启按题视图纠偏（默认不开，见 lab-view-rescue.test.mjs）
+  assert.match(ipc, /parseLabSceneSpec\(raw, \{ requireRich: true, rescuePlane: true \}\)/);
   assert.doesNotMatch(ipc, /parseAiRichPick|makeSessionOverrides|matchRichExperiment|richPick/, 'fix13 模板主路径必须已移除');
   assert.doesNotMatch(ipc, /overrides:/, '不许再给会话贴模板题文');
   assert.match(ipc, /'diagram',/, 'AI 图解仍走独立 diagram 模态（图解模型可单独填 Key）');
@@ -363,7 +367,7 @@ test('接线：主进程 点球/托盘/设置 三条入口统一走 handleOpenLa
   // 这不是「点球就烧 API」——没填 Key 或开关关掉时完全不调模型。
   const openBody = ipc.slice(ipc.indexOf('async function handleOpenLab'), ipc.indexOf('/**\n * 老师**主动**点'));
   assert.match(openBody, /labAutoAi !== false/, '自动生成必须受开关控制');
-  assert.match(openBody, /if \(!auto\) return;/, '关掉开关时必须直接返回，不调模型');
+  assert.match(openBody, /if \(!auto\) \{[\s\S]{0,240}?windows\.showLab\(base\)/, '关掉开关时只给内置实验、不调模型');
   assert.doesNotMatch(openBody, /runAiLabPick/, '旧的选题主链路必须已移除');
 });
 

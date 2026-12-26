@@ -55,21 +55,22 @@ test('不可重试错误直接 break，只有网络抖动/内容不合格才进�
     'catch 里必须先能 break，再保留 continue');
 });
 
-/* ------------------------------------------------ ③ 总预算 */
-test('单次超时按剩余总预算摊派，90 秒预算不再被撑到 115 秒', () => {
+/* ------------------------------------------------ ③ 总预算（Vbeta-fix6 收紧） */
+test('单次超时按剩余总预算摊派，55 秒预算不再被撑到 115 秒', () => {
   const ipc = codeOnly(read('src/main/ipc.ts'));
   assert.match(ipc, /const remainingMs = MAX_TOTAL_MS - \(Date\.now\(\) - startedAt\)/);
-  assert.match(ipc, /const attemptTimeoutMs = Math\.max\(5_000, Math\.min\(60_000, remainingMs\)\)/);
+  assert.match(ipc, /MAX_TOTAL_MS = 55_000/, '总预算由 90 秒收紧到 55 秒');
+  assert.match(ipc, /const attemptTimeoutMs = Math\.max\(5_000, Math\.min\(35_000, remainingMs\)\)/);
   assert.match(ipc, /timeoutMs: attemptTimeoutMs/);
   assert.match(ipc, /MAX_TOTAL_MS/);
   // 旧的「只在第二轮入口查一次总耗时」的写法必须消失
   assert.doesNotMatch(ipc, /attempt > 1 && Date\.now\(\) - startedAt > MAX_TOTAL_MS/);
 });
 
-test('cloudComplete 接受 timeoutMs 并钳在 [1s, 60s]，超时文案用实际秒数', () => {
+test('cloudComplete 接受 timeoutMs 并钳在 [1s, 35s]，超时文案用实际秒数', () => {
   const a = codeOnly(read('src/main/ai-service.ts'));
   assert.match(a, /timeoutMs\?: number/);
-  assert.match(a, /Math\.max\(1_000, Math\.min\(60_000, Math\.round\(args\.timeoutMs \?\? 60_000\)\)\)/);
+  assert.match(a, /Math\.max\(1_000, Math\.min\(35_000, Math\.round\(args\.timeoutMs \?\? 35_000\)\)\)/);
   assert.match(a, /setTimeout\(\(\) => controller\.abort\(\), timeoutMs\)/);
   assert.match(a, /Math\.round\(timeoutMs \/ 1000\)/);
   assert.doesNotMatch(a, /60 秒没有响应/, '超时文案不能再写死 60 秒');
@@ -77,15 +78,28 @@ test('cloudComplete 接受 timeoutMs 并钳在 [1s, 60s]，超时文案用实际
     '遥测也要用实际超时口径，不能继续按 60 秒封顶');
 });
 
-/* ------------------------------------------------ ④ 社区查询不许拖慢 */
-test('社区优先查询最多等 3 秒，超时当未命中而不是拖慢生成', () => {
+/* ------------------------------------------------ ④ 社区查询 & 同题秒回 */
+test('社区优先查询最多等 0.8 秒，超时当未命中而不是拖慢生成', () => {
   const a = codeOnly(read('src/main/ai-service.ts'));
   const at = a.indexOf('/api/community/lookup');
   assert.ok(at > 0, '社区查询入口还在');
-  assert.match(a.slice(at, at + 500), /, 3_000,/, '社区查询要走短超时');
+  assert.match(a.slice(at, at + 500), /, 800,/, '社区查询要走短超时');
   assert.match(a, /timeoutMs = 10_000/, '其它云端请求仍用 10 秒默认超时，不被误改');
   // 仍然只认 100% 精确命中
   assert.match(a, /r\?\.exactMatch === true/);
+});
+
+test('Vbeta-fix6：同题秒回缓存，命中不再调用模型', () => {
+  const ipc = codeOnly(read('src/main/ipc.ts'));
+  assert.match(ipc, /SCENE_CACHE_TTL_MS = 5 \* 60_000/);
+  assert.match(ipc, /sceneResultCache\.get\(questionKey\)/, '生成前先查同题缓存');
+  assert.match(ipc, /cacheSceneResult\(questionKey/, '成功结果写回缓存（fix7 起走统一容量/指纹治理入口）');
+  assert.match(ipc, /forceRefresh/, '「重新读题」要能强制绕过缓存');
+  assert.match(ipc, /同题秒回/);
+  // 缓存未命中才编码图片：JPEG 编码必须在缓存判断之后
+  const cacheAt = ipc.indexOf('sceneResultCache.get(questionKey)');
+  const encodeAt = ipc.indexOf('const imageUrl = visionSizedDataUrl(shot.path)');
+  assert.ok(cacheAt > 0 && encodeAt > cacheAt, '命中时连 JPEG 编码都要省掉');
 });
 
 /* ------------------------------------------------ ⑤ 不破坏 fix25 硬规则 */

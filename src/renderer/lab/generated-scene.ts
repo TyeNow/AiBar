@@ -9,8 +9,16 @@
  * line / arrow 的顶点确实依赖状态，逐帧更新（点数上限 120，代价可接受）。
  */
 import * as THREE from 'three';
-import type { LabObjectSpec, LabSceneSpec } from '../../shared/lab-scene';
+import type { LabObjectSpec, LabSceneSpec, Vec3Like } from '../../shared/lab-scene';
 import { compileExpr } from '../../shared/lab-expr';
+import {
+  resolveDrag3D,
+  defaultDragTrack,
+  dragHandleAt,
+  type LabDrag3DResolved,
+  type DragVec3,
+  type DragExprVec3,
+} from '../../shared/lab-drag3d';
 import { initialSceneState, sceneEnv } from '../../shared/lab-sim';
 import type { LabParams } from '../../shared/lab-spec';
 
@@ -18,8 +26,27 @@ export interface GeneratedSceneHandle {
   root: THREE.Group;
   distance: number;
   dynamic: boolean;
+  /**
+   * Vbeta-fix1：3D 拖动手柄。Raycaster 只拾取这组对象，
+   * 老师拖原子/键时不会误中背景网格或普通物体而变成转视角。
+   */
+  pickables: THREE.Object3D[];
   update(params: LabParams, state: readonly number[], t: number): void;
   dispose(): void;
+}
+
+/**
+ * 从 Raycaster 命中的对象反查它的数值化拖动轨道。
+ * 手柄是 Group（球 + 轨道线），命中的可能是子 Mesh，所以沿 parent 链向上找。
+ */
+export function dragSpecOf(hit: THREE.Object3D | null | undefined): LabDrag3DResolved | null {
+  let cur: THREE.Object3D | null | undefined = hit;
+  while (cur) {
+    const r = cur.userData?.labDrag as LabDrag3DResolved | undefined;
+    if (r) return r;
+    cur = cur.parent;
+  }
+  return null;
 }
 
 type Env = Record<string, number>;
@@ -431,6 +458,88 @@ export function createGeneratedScene(spec: LabSceneSpec, params: LabParams): Gen
     }
   }
 
+  /**
+   * Vbeta-fix1：3D 图上的可拖手柄。
+   *
+   * 只认 LabSceneSpec 顶层的 drags，不看 objects —— 复合原语展开后 objects 下标会漂移，
+   * 挂在物体上的拖动声明根本活不到渲染层。手柄自带世界坐标轨道，拖它只做一件事：
+   * 把射线与相机朝向平面的交点投影到轨道，换算成参数值写回；物体坐标表达式引用
+   * 同一个参数，下一帧自然跟着动（化学键长、键角、动点都是这个机制）。
+   */
+  const pickables: THREE.Object3D[] = [];
+  const evalDragVec = (v: DragExprVec3 | undefined, fb: DragVec3): DragVec3 => {
+    if (!v) return fb;
+    try {
+      const e = vecEval(v as Vec3Like, [fb[0], fb[1], fb[2]]);
+      return [e[0](env0), e[1](env0), e[2](env0)];
+    } catch {
+      return fb;
+    }
+  };
+  for (const d of spec.drags ?? []) {
+    const ps = spec.params.find((p) => p.key === d.param);
+    if (!ps) continue;
+    const at = evalDragVec(d.at, [0, 0, 0]);
+    const track =
+      d.from && d.to
+        ? { from: evalDragVec(d.from, [0, 0, 0]), to: evalDragVec(d.to, [1, 0, 0]) }
+        : defaultDragTrack(at, d.axis ?? 'x', d.span ?? 2.2);
+    const resolved = resolveDrag3D({
+      param: d.param,
+      label: d.label,
+      at,
+      ...track,
+      min: ps.min,
+      max: ps.max,
+      step: ps.step,
+    });
+    if (!resolved) continue;
+    try {
+      const group = new THREE.Group();
+      group.userData.labDrag = resolved;
+
+      // 轨道：让老师一眼看出能往哪个方向拖
+      const trackGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(resolved.from[0], resolved.from[1], resolved.from[2]),
+        new THREE.Vector3(resolved.to[0], resolved.to[1], resolved.to[2]),
+      ]);
+      const trackMat = new THREE.LineBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.38 });
+      const trackLine = new THREE.Line(trackGeo, trackMat);
+      trackLine.frustumCulled = false;
+      group.add(trackLine);
+
+      // 手柄：亮黄色球 + 自发光，深色背景上和原子球区分得开
+      const handleGeo = new THREE.SphereGeometry(0.26, 20, 14);
+      const handleMat = new THREE.MeshStandardMaterial({
+        color: 0xffd166,
+        emissive: 0x8a5a00,
+        emissiveIntensity: 0.55,
+        roughness: 0.35,
+      });
+      const handle = new THREE.Mesh(handleGeo, handleMat);
+      handle.userData.labDrag = resolved;
+      group.add(handle);
+      root.add(group);
+      pickables.push(handle);
+      disposers.push(() => {
+        trackGeo.dispose();
+        trackMat.dispose();
+        handleGeo.dispose();
+        handleMat.dispose();
+      });
+
+      // 每帧按当前参数值摆手柄；与 LabWindow 的 projectDragValue 用的是同一条轨道
+      updaters.push((env) => {
+        const v = env[d.param];
+        const p = dragHandleAt(resolved, Number.isFinite(v) ? v : ps.def);
+        handle.position.set(p[0], p[1], p[2]);
+      });
+    } catch (e) {
+      // 单个手柄建不出来不该毁掉整场实验
+      console.warn('[lab] 跳过无法构建的 3D 拖动手柄', d.param, e);
+    }
+  }
+
   const dynamic = Boolean(spec.motion && spec.motion.state.length > 0);
   const distance = estimateDistance(spec, params);
 
@@ -453,6 +562,7 @@ export function createGeneratedScene(spec: LabSceneSpec, params: LabParams): Gen
     root,
     distance,
     dynamic,
+    pickables,
     update(nextParams, state, t) {
       const env = sceneEnv(spec, nextParams, state, t);
       for (const u of updaters) {

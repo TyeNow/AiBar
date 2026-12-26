@@ -19,7 +19,7 @@ import {
   createLabScene,
   type LabSceneHandle,
 } from '../lab/scenes';
-import { createGeneratedScene, type GeneratedSceneHandle } from '../lab/generated-scene';
+import { createGeneratedScene, dragSpecOf, type GeneratedSceneHandle } from '../lab/generated-scene';
 import { composeSnapshotBlob } from '../lab/snapshot';
 import {
   LAB_EXPERIMENTS,
@@ -29,6 +29,7 @@ import {
   optionValueAt,
   type LabExperiment,
   type LabExperimentId,
+  type LabParamSpec,
   type LabParams,
   type LabSession,
 } from '../../shared/lab-spec';
@@ -40,6 +41,19 @@ import {
   type LabState,
 } from '../../shared/lab-physics';
 import { type LabSceneSpec, validateLabSceneSpec } from '../../shared/lab-scene';
+/** Vbeta-fix1：2D 平面实验（电路图 / 平面几何 / 动点 / 滑片） */
+import { PlaneStage } from '../lab/PlaneStage';
+import {
+  planeFrameParams,
+  scenePhaseTime,
+  sceneTimeSpan,
+  type PlaneControlKind,
+} from '../../shared/lab-plane';
+import {
+  projectDragValue,
+  dragParamValue,
+  type LabDrag3DResolved,
+} from '../../shared/lab-drag3d';
 import {
   advanceScene,
   initialSceneState,
@@ -52,6 +66,8 @@ import './LabWindow.css';
 /** 只有这四类实验随时间演化；静态实验的播放键改为「自动旋转」 */
 const STATIC_IDS = new Set<LabExperimentId>(['refraction', 'surface', 'conic', 'molecule']);
 const SPEEDS = [0.25, 0.5, 1, 2] as const;
+/** Vbeta-fix5：点击类控件只切换 0/1，不是「可拖手柄」，提示语要按种类分开说 */
+const PLANE_CLICK_KINDS = new Set(['toggle', 'switch', 'connection']);
 
 const SUBJECT_LABELS: Readonly<Record<string, string>> = {
   math: '数学',
@@ -146,6 +162,12 @@ export function LabWindow(): JSX.Element {
   const errorRef = useRef<string | null>(null);
   /** fix16：叉掉题解后 rAF 循环空转，不再渲染 / 推进物理；下次点球由 applySession 复位 */
   const stoppedRef = useRef(false);
+  /**
+   * Vbeta-fix1：老师正在拖 3D 黄色手柄。
+   * 参数 effect 见到它就不复位物理状态 / 时间 —— 否则每拖一像素动画都跳回 0，
+   * 「拖着看键长变化」根本没法看（2D 拖动已经在 PlaneStage 里解决过同一个问题）。
+   */
+  const dragActiveRef = useRef(false);
 
   paramsRef.current = params;
   playingRef.current = playing;
@@ -178,6 +200,91 @@ export function LabWindow(): JSX.Element {
     // 不贴一层模板文案冒充「这道题」。
     return base;
   }, [sceneSpec, experimentId, session]);
+
+  /**
+   * Vbeta-fix1：视图判定。模型按题目写 view:'2d' 并给 plane 时走平面 SVG 舞台，
+   * 否则一律走原来的 Three.js 3D 舞台（老场景没有 view 字段 = 3D，零迁移）。
+   */
+  const isPlane = sceneSpec?.view === '2d' && Boolean(sceneSpec.plane);
+  const planeSpec = isPlane ? sceneSpec!.plane! : null;
+  /**
+   * Vbeta-fix3：题目没有可拖元件时（例如「电阻表满偏与半偏」这类只有电源 +
+   * 表头 + 电阻的题），画布上就没有黄色手柄，界面不能再写「拖动黄色手柄」。
+   * 老师截图里正是因为这句假提示才发现元件被硬塞进来的。
+   */
+  const hasPlaneDrag = isPlane && (planeSpec?.draggables?.length ?? 0) > 0;
+  /** Vbeta-fix5：只有开关、或根本没有图上控件时，不能再承诺「拖动手柄」 */
+  const planeKinds = new Set((planeSpec?.draggables ?? []).map((d) => String(d.kind)));
+  const hasPlaneHandle = hasPlaneDrag && [...planeKinds].some((k) => !PLANE_CLICK_KINDS.has(k));
+  const hasPlaneSwitch = hasPlaneDrag && [...planeKinds].some((k) => PLANE_CLICK_KINDS.has(k));
+  const planeHint = isPlane
+    ? hasPlaneDrag
+      ? `${[
+          ...(hasPlaneHandle ? ['拖动手柄改位置'] : []),
+          ...(hasPlaneSwitch ? ['点击开关拨动'] : []),
+        ].join(' · ') || '图上可操作'} · 读数实时联动 · 滚轮缩放 · 拖空白平移`
+      : '下方参数区调数值 · 读数实时联动 · 滚轮缩放'
+    : '左键拖拽旋转 · 滚轮缩放 · 右键拖拽平移';
+  /** 老师正在图上拖手柄：这段时间暂停自动动画，避免拖到一半被动画弹回去 */
+  const planeDragRef = useRef(false);
+  const onPlaneDragActive = useCallback((active: boolean) => {
+    planeDragRef.current = active;
+  }, []);
+
+  /**
+   * 2D 舞台的动画 / 读数循环。
+   *
+   * 3D 循环依赖 WebGL canvas，2D 没有 canvas，所以这里单独跑一个轻量 rAF：
+   * 只推进时间与（可选的）motion 状态，用 sceneReadouts 真算读数——
+   * 与 3D 共用同一套无 eval 表达式解释器，读数口径完全一致。
+   */
+  useEffect(() => {
+    if (!isPlane || !sceneSpec || !planeSpec) return undefined;
+    let raf = 0;
+    let last = performance.now();
+    let lastUi = 0;
+    const tick = (now: number): void => {
+      raf = requestAnimationFrame(tick);
+      if (stoppedRef.current) return;
+      const rawDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      const dt = playingRef.current ? rawDt * speedRef.current : 0;
+      if (dt > 0) tRef.current += dt;
+      const tt = tRef.current;
+      if (sceneSpec.motion) {
+        stateRef.current = advanceScene(sceneSpec, paramsRef.current, stateRef.current, tt - dt, dt);
+        if (sceneStopped(sceneSpec, paramsRef.current, stateRef.current, tt)) {
+          playingRef.current = false;
+          setPlaying(false);
+        }
+      }
+      if (now - lastUi > 90) {
+        lastUi = now;
+        // Vbeta-fix5：与 PlaneStage 共用同一函数；暂停 / 拖动时画面和读数都回到手动值，
+        // 不再出现「滑片停在 0.35、读数却按 0.72 算」这种图和数对不上的情况。
+        const eff = planeFrameParams(
+          planeSpec, paramsRef.current, tt, playingRef.current, planeDragRef.current,
+        );
+        // Vbeta-fix6：动画参数仍用累计 tt（planeAnimationValue 自己按 dur 取模），
+        // 但读数里的 t 与 HUD 只显示当前循环内的相位，不能再涨到 99 秒。
+        const clockT = scenePhaseTime(tt, sceneTimeSpan(planeSpec));
+        const r = sceneReadouts(sceneSpec, eff, stateRef.current, clockT);
+        readoutsRef.current = r;
+        setReadouts(r);
+        setT(clockT);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [isPlane, sceneSpec, planeSpec]);
+
+  /** 语义控件：按 params.kind 给中文标签与合适的控件，不再一律一个滑块 */
+  const paramControlKind = useCallback((key: string): PlaneControlKind => {
+    return planeSpec?.paramSpecs.find((s) => s.key === key)?.kind ?? 'value';
+  }, [planeSpec]);
+  const paramGroup = useCallback((key: string): string => {
+    return planeSpec?.paramSpecs.find((s) => s.key === key)?.group ?? '';
+  }, [planeSpec]);
 
   /**
    * 切换实验时把相机送回等轴测。
@@ -375,12 +482,70 @@ export function LabWindow(): JSX.Element {
     const ro = new ResizeObserver(resize);
     ro.observe(stage);
 
-    // —— 自实现轨道控制：左键转、滚轮缩放、右键/Shift 平移 ——
+    // —— 3D 图上拖手柄（Vbeta-fix1）+ 自实现轨道控制 ——
+    // 拾取只针对 gen.pickables（≤6 个黄色小球），不会误中原子 / 背景网格；
+    // 命中手柄就进入「改参数」模式，没命中才转视角，两套操作不打架。
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const dragPlane = new THREE.Plane();
+    const hitPoint = new THREE.Vector3();
+    const camDir = new THREE.Vector3();
+    const planeMid = new THREE.Vector3();
+    let dragHandle: LabDrag3DResolved | null = null;
     let dragging = false;
     let panning = false;
     let lastX = 0;
     let lastY = 0;
+
+    const setNdc = (cx: number, cy: number): void => {
+      const rect = canvas.getBoundingClientRect();
+      ndc.set(
+        ((cx - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        -((cy - rect.top) / Math.max(1, rect.height)) * 2 + 1,
+      );
+    };
+    const pickAt = (cx: number, cy: number): LabDrag3DResolved | null => {
+      if (!gen || gen.pickables.length === 0) return null;
+      setNdc(cx, cy);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(gen.pickables, false);
+      return hits.length > 0 ? dragSpecOf(hits[0]!.object) : null;
+    };
+    /**
+     * 把指针射线投到「过轨道中点、法向朝相机」的平面上，再把交点投影到轨道线段。
+     * 用相机朝向作平面法向：无论老师把模型转到哪个角度，屏幕上沿轨道方向拖都对应
+     * 参数单调变化，不会出现「往右拖值反而变小」的透视反直觉。
+     */
+    const applyDrag = (d: LabDrag3DResolved, cx: number, cy: number): void => {
+      setNdc(cx, cy);
+      raycaster.setFromCamera(ndc, camera);
+      camera.getWorldDirection(camDir);
+      planeMid.set(
+        (d.from[0] + d.to[0]) / 2,
+        (d.from[1] + d.to[1]) / 2,
+        (d.from[2] + d.to[2]) / 2,
+      );
+      dragPlane.setFromNormalAndCoplanarPoint(camDir, planeMid);
+      if (!raycaster.ray.intersectPlane(dragPlane, hitPoint)) return;
+      const t01 = projectDragValue(d, [hitPoint.x, hitPoint.y, hitPoint.z]);
+      const value = dragParamValue(d, t01);
+      setParams((prev) =>
+        Math.abs((prev[d.param] ?? 0) - value) < 1e-9 ? prev : { ...prev, [d.param]: value },
+      );
+    };
+
     const onDown = (e: PointerEvent): void => {
+      if (e.button === 0 && !e.shiftKey) {
+        const d = pickAt(e.clientX, e.clientY);
+        if (d) {
+          dragHandle = d;
+          dragActiveRef.current = true;
+          canvas.style.cursor = 'grabbing';
+          canvas.setPointerCapture(e.pointerId);
+          applyDrag(d, e.clientX, e.clientY);
+          return;
+        }
+      }
       dragging = true;
       panning = e.button === 2 || e.shiftKey;
       lastX = e.clientX;
@@ -388,7 +553,14 @@ export function LabWindow(): JSX.Element {
       canvas.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent): void => {
-      if (!dragging) return;
+      if (dragHandle) {
+        applyDrag(dragHandle, e.clientX, e.clientY);
+        return;
+      }
+      if (!dragging) {
+        canvas.style.cursor = pickAt(e.clientX, e.clientY) ? 'pointer' : '';
+        return;
+      }
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -405,6 +577,11 @@ export function LabWindow(): JSX.Element {
       applyCamera();
     };
     const onUp = (e: PointerEvent): void => {
+      if (dragHandle) {
+        dragHandle = null;
+        dragActiveRef.current = false;
+        canvas.style.cursor = '';
+      }
       dragging = false;
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
     };
@@ -451,7 +628,8 @@ export function LabWindow(): JSX.Element {
       const p = paramsRef.current;
       if (gen) gen.update(p, stateRef.current, tRef.current);
       else labScene?.update(p, stateRef.current, tRef.current);
-      if (autoRotateRef.current) {
+      // 拖手柄时停自转：边转边拖会让手柄在屏幕上滑走，老师对不准
+      if (autoRotateRef.current && !dragActiveRef.current) {
         // DNA 自己按 spin 转，静态实验靠这里慢慢自转；动态物理实验不叠加，免得读数对应不上
         if (gen) {
           if (!gen.dynamic) gen.root.rotation.y = tRef.current * 0.12;
@@ -465,13 +643,14 @@ export function LabWindow(): JSX.Element {
       if (now - lastUi > 110) {
         lastUi = now;
         const specNow = specRef.current;
+        const clockT = scenePhaseTime(tRef.current, sceneTimeSpan(null));
         const r =
           specNow && gen
-            ? sceneReadouts(specNow, p, stateRef.current, tRef.current)
-            : labReadouts(experimentId, p, stateRef.current, tRef.current);
+            ? sceneReadouts(specNow, p, stateRef.current, clockT)
+            : labReadouts(experimentId, p, stateRef.current, clockT);
         readoutsRef.current = r;
         setReadouts(r);
-        setT(tRef.current);
+        setT(clockT);
       }
     };
     raf = requestAnimationFrame(loop);
@@ -511,6 +690,9 @@ export function LabWindow(): JSX.Element {
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('contextmenu', onContext);
+      dragHandle = null;
+      dragActiveRef.current = false;
+      canvas.style.cursor = '';
       delete probeHost.__aibarLabProbe;
       labScene?.dispose();
       gen?.dispose();
@@ -531,6 +713,15 @@ export function LabWindow(): JSX.Element {
 
   // 参数变化：内置实验重建几何 + 复位物理状态；生成场景只复位状态（几何每帧按参数求值）
   useEffect(() => {
+    /**
+     * Vbeta-fix1：2D 里拖动滑片 / 动点必须**连续**，不能每动一下就把时间归零
+     * （否则老师永远看不到「滑片从左滑到右」的过程，画面每次都跳回起点）。
+     * 2D 参数只是画面坐标的表达式输入，几何由 SVG 每帧重算，不需要复位状态。
+     */
+    if (isPlane) return;
+    // 3D 拖手柄同理：拖动的每一帧都会写参数，不能每帧把时间 / 物理状态归零，
+    // 否则「拖着看键长变化」会变成不断跳回起点的幻灯片。
+    if (dragActiveRef.current) return;
     const specNow = specRef.current;
     if (specNow) {
       stateRef.current = initialSceneState(specNow, params);
@@ -544,7 +735,7 @@ export function LabWindow(): JSX.Element {
     stateRef.current = initialLabState(experimentId, params);
     tRef.current = 0;
     setT(0);
-  }, [params, experimentId]);
+  }, [params, experimentId, isPlane]);
 
   useEffect(() => {
     if (gridRef.current) gridRef.current.visible = gridOn;
@@ -689,7 +880,35 @@ export function LabWindow(): JSX.Element {
    * 尺寸按 canvas 的 devicePixelRatio 走，投影出来不糊。
    */
   const saveSnapshot = useCallback(async () => {
-    const canvas = canvasRef.current;
+    let canvas = canvasRef.current;
+    /**
+     * Vbeta-fix1：2D 没有 WebGL canvas，先把内联 SVG 栅格化成离屏 canvas，
+     * 再走同一套「贴画面 + 画读数卡」的合成，保证两种视图导出的 PNG 口径一致。
+     */
+    if (isPlane && planeSpec) {
+      const svgEl = stageRef.current?.querySelector('.plane-svg svg') as SVGSVGElement | null;
+      if (!svgEl) { setToast('平面舞台尚未就绪，稍后再试'); return; }
+      try {
+        const xml = new XMLSerializer().serializeToString(svgEl);
+        const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+        const img = new Image();
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('SVG 栅格化失败'));
+          img.src = url;
+        });
+        const off = document.createElement('canvas');
+        off.width = planeSpec.width;
+        off.height = planeSpec.height;
+        const ctx = off.getContext('2d');
+        if (!ctx) throw new Error('无法创建离屏画布');
+        ctx.drawImage(img, 0, 0, off.width, off.height);
+        canvas = off;
+      } catch (e) {
+        setToast(`平面截图失败：${e instanceof Error ? e.message : String(e)}`);
+        return;
+      }
+    }
     if (!canvas) return;
     try {
       const blob = await composeSnapshotBlob(canvas, {
@@ -701,7 +920,7 @@ export function LabWindow(): JSX.Element {
       });
       if (!blob) throw new Error('画布导出失败');
       const bytes = await blob.arrayBuffer();
-      const name = `AiBAR-3D实验-${experimentId}-${Date.now()}.png`;
+      const name = `AiBAR-${isPlane ? '平面实验' : '3D实验'}-${experimentId}-${Date.now()}.png`;
       const api = window.aibar.attachments;
       if (api && typeof api.saveFile === 'function') {
         const att = await api.saveFile(name, bytes.byteLength, bytes);
@@ -718,7 +937,7 @@ export function LabWindow(): JSX.Element {
     } catch (e) {
       setToast(`截图失败：${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [experimentId, viewSpec, source]);
+  }, [experimentId, viewSpec, source, isPlane, planeSpec]);
 
   /**
    * fix22：键盘快捷键。
@@ -771,7 +990,12 @@ export function LabWindow(): JSX.Element {
         setSpeed(SPEEDS[Number(e.key) - 1] ?? 1);
         return;
       }
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inField) {
+      /**
+       * Vbeta-fix1：AI 按题生成的场景下，方向键绝不能把老师甩回内置单摆——
+       * chooseExperiment 会清掉 sceneSpec，当前题目场景连同读数一起丢。
+       * 只有本地兜底实验（specRef.current === null）才保留这个快捷切换。
+       */
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inField && !specRef.current) {
         e.preventDefault();
         const ids = LAB_EXPERIMENTS.map((x) => x.id);
         const cur = ids.indexOf(experimentId);
@@ -801,7 +1025,9 @@ export function LabWindow(): JSX.Element {
     const body = rows
       .map((r) => `${r.label}：${formatReadout(r)}`)
       .join('\n');
-    const tail = viewSpec.dynamic ? `t = ${tRef.current.toFixed(2)} s` : '';
+    const tail = viewSpec.dynamic
+      ? `t = ${scenePhaseTime(tRef.current, sceneTimeSpan(planeSpec)).toFixed(2)} s`
+      : '';
     const text = [head, body, tail].filter(Boolean).join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -829,6 +1055,92 @@ export function LabWindow(): JSX.Element {
     return order.map((g) => ({ ...g, items: LAB_EXPERIMENTS.filter((e) => e.subject === g.key) }));
   }, []);
 
+  /**
+   * Vbeta-fix1：参数按语义分组（位置 / 开关 / 物理量），
+   * 解决「一张图七八个滑块平铺、老师不知道哪个对应画面上哪个东西」。
+   */
+  const paramGroups = useMemo(() => {
+    const map = new Map<string, LabParamSpec[]>();
+    for (const p of viewSpec.params) {
+      let g = paramGroup(p.key);
+      if (!g && isPlane) {
+        const k = paramControlKind(p.key);
+        g = ['position', 'slider', 'angle', 'length', 'level', 'bond'].includes(k)
+          ? '位置与几何'
+          : ['toggle', 'changeover', 'connection', 'direction'].includes(k)
+            ? '开关与连接'
+            : '物理量与读数';
+      }
+      if (!map.has(g)) map.set(g, []);
+      map.get(g)!.push(p);
+    }
+    return [...map.entries()];
+  }, [viewSpec.params, paramGroup, paramControlKind, isPlane]);
+
+  /** 语义控件：开关/换向给分段按钮，动点/滑片/液面用百分比显示并提示可图上拖 */
+  const renderParamControl = (p: LabParamSpec): JSX.Element => {
+    const kind = paramControlKind(p.key);
+    const val = params[p.key] ?? p.def;
+    const lo = Math.min(p.min, p.max), hi = Math.max(p.min, p.max);
+    const pct = ['position', 'slider', 'ratio', 'time', 'level'].includes(kind);
+    const switchLike = ['toggle', 'connection', 'direction', 'changeover'].includes(kind)
+      || (Boolean(p.options) && p.options!.length <= 3 && isPlane);
+    const labels = p.options ?? (kind === 'direction' ? ['反向', '正向'] : ['断开', '闭合']);
+    const activeIdx = p.options ? optionIndexOf(p, val) : val > (lo + hi) / 2 ? 1 : 0;
+    const shown = pct
+      ? `${Math.round(((val - lo) / (hi - lo || 1)) * 100)}%`
+      : p.options
+        ? p.options[optionIndexOf(p, val)]
+        : `${val.toFixed(p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0)}${p.unit ? ` ${p.unit}` : ''}`;
+    return (
+      <div className="lab-param" key={p.key} data-param-key={p.key} data-control-kind={kind}>
+        <div className="lab-param-head">
+          <label htmlFor={`lab-param-${p.key}`}>{p.label}</label>
+          <span className="lab-param-value">{shown}</span>
+        </div>
+        {switchLike ? (
+          <div className="lab-param-switch" role="group" aria-label={p.label}>
+            {labels.map((label, i) => (
+              <button
+                key={`${label}-${i}`}
+                type="button"
+                className={`lab-chip ${i === activeIdx ? 'is-on' : ''}`}
+                onClick={() => setParam(p.key, p.options ? optionValueAt(p, i) : (i === 0 ? lo : hi))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : p.options ? (
+          <select
+            id={`lab-param-${p.key}`}
+            className="lab-select"
+            value={optionValueAt(p, optionIndexOf(p, val))}
+            onChange={(e) => setParam(p.key, Number(e.target.value))}
+          >
+            {p.options.map((label, i) => (
+              <option key={label} value={optionValueAt(p, i)}>{label}</option>
+            ))}
+          </select>
+        ) : (
+          <input
+            id={`lab-param-${p.key}`}
+            className="lab-range"
+            type="range"
+            min={p.min}
+            max={p.max}
+            step={p.step}
+            value={val}
+            onChange={(e) => setParam(p.key, Number(e.target.value))}
+          />
+        )}
+        <div className="lab-param-range">
+          {pct ? '0% ~ 100% · 可直接在图上拖动手柄' : `${p.min} ~ ${p.max}${p.unit ? ` ${p.unit}` : ''}`}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="lab-root">
       {/*
@@ -841,7 +1153,8 @@ export function LabWindow(): JSX.Element {
       </div>
       <header className="lab-header">
         <div className="lab-brand">
-          <span className="lab-logo">3D</span>
+          {/* Vbeta-fix2：以前写死 "3D"，2D 电路图也顶着 3D 标记，老师一眼就觉得生成错了 */}
+          <span className="lab-logo" title={isPlane ? '平面可拖图解' : '3D 可旋转实验'}>{isPlane ? '2D' : '3D'}</span>
           <div className="lab-brand-text">
             <div className="lab-title">图解实验</div>
             <div className="lab-subtitle">本地真实计算 · 参数实时驱动</div>
@@ -879,37 +1192,37 @@ export function LabWindow(): JSX.Element {
         {session?.subject ? <span className="lab-note-subject">课表科目已识别</span> : null}
       </div>
 
+      {/*
+        Vbeta-fix1：老师要求删掉底部/侧边的「内置实验（兜底）」列表。
+        按题生成的实验才该出现在实验台里；内置实验保留为离线兜底（设置页可选默认），
+        但不再占用画面、也不再让老师误以为「AI 生成 = 从清单里挑一个」。
+        布局同时改成「上面画布、下面参数」（见 LabWindow.css 的 .lab-main）。
+      */}
       <main className="lab-main">
-        <aside className="lab-list" aria-label="实验列表">
-          <div className="lab-list-title">内置实验（兜底）· {LAB_EXPERIMENTS.length} 个</div>
-          {grouped.map((g) => (
-            <section key={g.key} className="lab-group">
-              <div className="lab-group-label">{g.label}</div>
-              {g.items.map((e) => (
-                <button
-                  key={e.id}
-                  type="button"
-                  className={`lab-item ${!sceneSpec && e.id === experimentId ? 'is-active' : ''}`}
-                  data-experiment-id={e.id}
-                  onClick={() => chooseExperiment(e.id)}
-                  title={e.brief}
-                >
-                  <span className="lab-item-title">{e.title.split(' · ')[0]}</span>
-                  <span className="lab-item-sub">{e.title.split(' · ')[1] ?? e.subjectLabel}</span>
-                </button>
-              ))}
-            </section>
-          ))}
-        </aside>
-
         <section className="lab-stage-wrap">
-          <div className="lab-stage" ref={stageRef}>
-            <canvas ref={canvasRef} className="lab-canvas" />
-            {error ? (
+          <div className={`lab-stage${isPlane ? ' is-plane' : ''}`} ref={stageRef}>
+            {isPlane && planeSpec ? (
+              <PlaneStage
+                plane={planeSpec}
+                params={params}
+                t={t}
+                playing={playing}
+                onDragActiveChange={onPlaneDragActive}
+                onParam={setParam}
+              />
+            ) : (
+              <canvas ref={canvasRef} className="lab-canvas" />
+            )}
+            {!isPlane && error ? (
               <div className="lab-error">
                 <strong>3D 渲染不可用</strong>
                 <p>{error}</p>
-                <p className="lab-error-hint">参数与物理计算仍可在右侧查看；恢复硬件加速后重新打开本窗口即可。</p>
+                <p className="lab-error-hint">参数与物理计算仍可在下方查看；恢复硬件加速后重新打开本窗口即可。</p>
+              </div>
+            ) : null}
+            {!isPlane && (sceneSpec?.drags?.length ?? 0) > 0 ? (
+              <div className="lab-drag-hint">
+                拖动黄色手柄改参数 · 左键拖空白处转视角 · 滚轮缩放
               </div>
             ) : null}
             <div className="lab-hud">
@@ -931,18 +1244,18 @@ export function LabWindow(): JSX.Element {
                 </div>
               ))}
               <div className="lab-hud-time">
-                {viewSpec.dynamic ? `t = ${t.toFixed(2)} s` : '静态实验 · 拖动可自由旋转'}
+                {viewSpec.dynamic
+                  ? `t = ${t.toFixed(2)} s`
+                  : isPlane
+                    ? (hasPlaneHandle
+                        ? '平面实验 · 拖动黄色手柄'
+                        : hasPlaneSwitch ? '平面实验 · 点击开关' : '平面实验 · 下方参数可调')
+                    : '静态实验 · 拖动可自由旋转'}
               </div>
             </div>
-            {/*
-              fix22：快捷键提示。
-              之前只写「左键拖拽旋转 · 滚轮缩放 · 右键拖拽平移」——只讲鼠标。
-              老师上课时手不离键盘，把新增的键盘操作写出来，用的人立刻知道；
-              不知道的人也不受干扰（一行小字而已）。
-            */}
             <div className="lab-hint-float">
-              左键拖拽旋转 · 滚轮缩放 · 右键拖拽平移
-              <span className="lab-hint-keys">空格 播放/暂停 · S 截图 · G 网格 · R 复位 · ←→ 换实验</span>
+              {planeHint}
+              <span className="lab-hint-keys">空格 播放/暂停 · S 截图 · G 网格 · R 复位</span>
             </div>
           </div>
 
@@ -960,16 +1273,18 @@ export function LabWindow(): JSX.Element {
               <button type="button" className="lab-btn lab-btn-primary" onClick={() => setPlaying((v) => !v)}>
                 {playing ? '⏸ 暂停' : '▶ 播放'}
               </button>
-              <button
-                type="button"
-                className="lab-btn"
-                onClick={() => {
-                  stepOnceRef.current = true;
-                  setPlaying(false);
-                }}
-              >
-                单步
-              </button>
+              {!isPlane && (
+                <button
+                  type="button"
+                  className="lab-btn"
+                  onClick={() => {
+                    stepOnceRef.current = true;
+                    setPlaying(false);
+                  }}
+                >
+                  单步
+                </button>
+              )}
               <button type="button" className="lab-btn" onClick={reset}>复位</button>
               <span className="lab-tool-spacer" />
               {/* fix22：复制读数（贴 PPT / 教案 / 群里），避免人工抄错单位 */}
@@ -998,22 +1313,27 @@ export function LabWindow(): JSX.Element {
                   {v}×
                 </button>
               ))}
-              <span className="lab-tool-sep" />
-              <span className="lab-tool-label">视角</span>
-              {Object.keys(LAB_CAMERA_PRESETS).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={`lab-chip ${preset === name ? 'is-on' : ''}`}
-                  onClick={() => choosePreset(name)}
-                >
-                  {name}
-                </button>
-              ))}
-              <span className="lab-tool-sep" />
-              <span className="lab-tool-label">显示</span>
-              <button type="button" className={`lab-chip ${gridOn ? 'is-on' : ''}`} onClick={() => setGridOn((v) => !v)}>网格</button>
-              <button type="button" className={`lab-chip ${autoRotate ? 'is-on' : ''}`} onClick={() => setAutoRotate((v) => !v)}>自动旋转</button>
+              {/* 视角 / 网格 / 自动旋转是 3D 专属，2D 平面画布上无意义，整组不渲染 */}
+              {!isPlane && (
+                <>
+                  <span className="lab-tool-sep" />
+                  <span className="lab-tool-label">视角</span>
+                  {Object.keys(LAB_CAMERA_PRESETS).map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={`lab-chip ${preset === name ? 'is-on' : ''}`}
+                      onClick={() => choosePreset(name)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                  <span className="lab-tool-sep" />
+                  <span className="lab-tool-label">显示</span>
+                  <button type="button" className={`lab-chip ${gridOn ? 'is-on' : ''}`} onClick={() => setGridOn((v) => !v)}>网格</button>
+                  <button type="button" className={`lab-chip ${autoRotate ? 'is-on' : ''}`} onClick={() => setAutoRotate((v) => !v)}>自动旋转</button>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -1039,47 +1359,14 @@ export function LabWindow(): JSX.Element {
             </button>
           </div>
           <p className="lab-brief">{viewSpec.brief}</p>
-          {viewSpec.params.map((p) => (
-            <div className="lab-param" key={p.key} data-param-key={p.key}>
-              <div className="lab-param-head">
-                <label htmlFor={`lab-param-${p.key}`}>{p.label}</label>
-                <span className="lab-param-value">
-                  {p.options
-                    ? p.options[optionIndexOf(p, params[p.key] ?? p.def)]
-                    : `${(params[p.key] ?? p.def).toFixed(p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0)}${p.unit ? ` ${p.unit}` : ''}`}
-                </span>
+          <div className="lab-param-groups">
+            {paramGroups.map(([g, ps]) => (
+              <div className="lab-param-group" key={g || 'all'}>
+                {g ? <div className="lab-param-group-title">{g}</div> : null}
+                {ps.map(renderParamControl)}
               </div>
-              {p.options ? (
-                /*
-                  fix22：枚举参数一律走 optionIndexOf / optionValueAt（值 ↔ 下标换算）。
-                  旧代码显示文案按「下标」取、<option value> 却按「值」写，
-                  模型给的 min 不是 0 时（AI 按题生成的场景常见）就选 A 显示 B。
-                */
-                <select
-                  id={`lab-param-${p.key}`}
-                  className="lab-select"
-                  value={optionValueAt(p, optionIndexOf(p, params[p.key] ?? p.def))}
-                  onChange={(e) => setParam(p.key, Number(e.target.value))}
-                >
-                  {p.options.map((label, i) => (
-                    <option key={label} value={optionValueAt(p, i)}>{label}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id={`lab-param-${p.key}`}
-                  className="lab-range"
-                  type="range"
-                  min={p.min}
-                  max={p.max}
-                  step={p.step}
-                  value={params[p.key] ?? p.def}
-                  onChange={(e) => setParam(p.key, Number(e.target.value))}
-                />
-              )}
-              <div className="lab-param-range">{p.min} ~ {p.max}{p.unit ? ` ${p.unit}` : ''}</div>
-            </div>
-          ))}
+            ))}
+          </div>
           <div className="lab-principle">
             <div className="lab-principle-label">原理 / 公式</div>
             <div className="lab-principle-text">{viewSpec.principle}</div>

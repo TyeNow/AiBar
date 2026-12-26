@@ -156,7 +156,18 @@ test('runAiScene：社区优先 / 稳定 text / retryHint / 稳定题目键 / �
   const cloud = ipc.slice(ipc.indexOf('if (cloudReady)'), ipc.indexOf('if (!hasKey)'));
   assert.match(cloud, /questionKeyFromScreenshot/, '必须用感知哈希算稳定题目键');
   assert.match(cloud, /questionKey,/, '题目键要传给云端');
-  assert.match(cloud, /text: ''/, '不能再把整段生成指令当 text 发（云端会重复拼两遍）');
+  /**
+   * fix23 护栏：不得再发**整段 3D 生成指令**（云端 buildSceneUserPrompt 里已有一份，
+   * 会重复拼两遍，第二轮还夹着失败原因，模型看到两套自相矛盾的要求）。
+   *
+   * Vbeta-fix1 的演进：text 固定为 SCENE_VIEW_HINT —— 只含「按题判断 2D/3D + 平面 DSL」，
+   * 云端 system 里没有这部分，所以不构成重复；而线上服务端代码不在这个 EXE 内，
+   * 场景提示词要能生效，桌面端只能借 text 这个字段把它带过去。
+   */
+  assert.match(cloud, /text: SCENE_VIEW_HINT/, '2D 规范必须随 scene 请求下发');
+  assert.doesNotMatch(cloud, /text:\s*buildSceneSystemPrompt|text:\s*buildSceneUserPrompt/);
+  const hintDef = ipc.slice(ipc.indexOf('const SCENE_VIEW_HINT'), ipc.indexOf('const SCENE_VIEW_HINT') + 500);
+  assert.doesNotMatch(hintDef, /≥4 实体|展开后至少 4 个实体/, '补充文本不得重复 3D 硬规则');
   assert.match(cloud, /retryHint/, '重试原因必须走独立字段');
   assert.match(cloud, /MAX_TOTAL_MS/, '必须有总耗时预算');
   assert.match(cloud, /宽容解析|lenient/, '要把解析层丢弃明细回灌模型');

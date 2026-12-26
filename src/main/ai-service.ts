@@ -1112,10 +1112,11 @@ export class AiService {
     if (!token || !questionKey) return null;
     try {
       const r = await cloudPostJson<{ ok?: boolean; hit?: boolean; exactMatch?: boolean; scene?: unknown }>(
-        // Vbeta / #69：社区查询最多等 3 秒。命中能省掉整次模型调用（收益极大），
-        // 但云端这个接口若变慢/挂了，绝不能让每次「按题生成」都先白等 10 秒。
+        // Vbeta-fix6：社区查询最多等 0.8 秒（原 3 秒）。命中能省掉整次模型调用，
+        // 但线上绝大多数请求是**未命中**，那 3 秒是每次点球都要付的固定损耗；
+        // 桌面端现在另有同题秒回缓存（见 ipc.ts），精确命中由它兜住。
         // 未命中或超时一律当没命中，直接走正常模型链路，不影响结果正确性。
-        this.cloudBaseUrl(), token, '/api/community/lookup', 'POST', { questionKey, subject }, 3_000,
+        this.cloudBaseUrl(), token, '/api/community/lookup', 'POST', { questionKey, subject }, 800,
       );
       // 只认服务端明确标注的「精确等值命中」，缺这个标记一律当未命中，防止将来有人
       // 悄悄把接口改成模糊匹配、把不相干的实验推给老师。
@@ -1240,7 +1241,7 @@ export class AiService {
      * 第一轮耗掉 55 秒后第二轮还能再等 60 秒，ipc 里 90 秒的 MAX_TOTAL_MS 形同虚设。
      * 钳在 [1s, 60s]，防止调用方算出 0 或负数把请求秒掐掉。
      */
-    const timeoutMs = Math.max(1_000, Math.min(60_000, Math.round(args.timeoutMs ?? 60_000)));
+    const timeoutMs = Math.max(1_000, Math.min(35_000, Math.round(args.timeoutMs ?? 35_000)));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const abortFromOutside = (): void => controller.abort();

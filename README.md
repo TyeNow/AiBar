@@ -17,7 +17,16 @@
 
 ## 当前版本
 
-**Vbeta**（`package.json`: `1.0.0-alpha`，`displayVersion: Vbeta`）
+**Vbeta-fix14**（`package.json`: `1.0.0-beta.14`，`displayVersion: Vbeta-fix14`）
+
+关键稳定性修复（相对 Vbeta 基线合入）：
+
+- **fix11 实验台表达式与仿真**：声明参数优先于同名内置常量（`e`/`k` 等不再被静默覆盖）；新增 RK4 干跑失控检测，异常读数给出中文告警；自动剔除死参数时不误删同名参数。
+- **fix12 课前许可弹窗**：同一节课拒绝后本节静默，不再因任意按钮重复弹窗；文案重写，明确「只读当前课件、改重点页、下课即停止、选择权在老师」；下一节课按开关重新征求。
+- **fix13 一体机拖拽手感与收边拖回**：`undock-ball` 增加 `restoreAt` 直接按球位落位，消除 30～60px 双写跳变；新一轮拖拽清除旧写锁，连续微调不卡顿；2D 平面实验补齐 `motion.state` 读数变量校验与 10 道基准回归题。
+- **fix14 探测脚本 CPU 失控**：`WindowProbeService.isRunning()` 纳入 `restartTimer`，消除崩溃空窗期重复 spawn 与 PowerShell 孤儿堆积；常驻探针帧间隔 1500ms → 2000ms。
+
+详见 `docs/design/DECISIONS-Vbeta-fix14.md` 与 `docs/Vbeta-fix14-探测脚本CPU失控修复说明.md`。
 
 ## 目录结构
 
@@ -63,7 +72,8 @@ npm start
 
 ## 版本历史
 
-- **Vbeta** —— 当前版本：设置页重整、题目生成速度/质量优化、共享实验精确匹配、安装包压缩、全量回归。
+- **Vbeta-fix14** —— 当前版本：合入 fix11～fix14 表达式引擎/课前弹窗/拖拽手感/探测脚本生命周期修复与 186 项新增回归测试。
+- **Vbeta** —— 基线版本：设置页重整、题目生成速度/质量优化、共享实验精确匹配、安装包压缩、全量回归。
 - **Valpha-fix15 → Valpha-fix25** —— 模型网关、社区实验库、匿名遥测、失败报告、跨端同步等逐步落地。
 
 每版的决策与验收记录在 `docs/history/`、`docs/design/`、`docs/AiBAR-fix*-说明.md`；完整接口清单见 `docs/api/AiBAR-接口清单.txt`。

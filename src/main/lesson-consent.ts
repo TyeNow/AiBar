@@ -543,15 +543,26 @@ export function shouldAskLessonConsent(input: ConsentAskInput): ConsentAskResult
     if (subject === null) return { ask: false, reason: 'subject-not-primary', subject: null };
     if (input.pending === true) return { ask: false, reason: 'already-pending', subject, subjectLabel: preLabel };
     if (input.lessonSkip === 'late-entry') return { ask: false, reason: 'late-entry', subject, subjectLabel: preLabel };
-    // Valpha-fix7：老师打开「拒绝后下一节继续弹」时，本节已拒绝不再作为拦截理由
-    if (input.lessonSkip === 'lesson-declined' && input.askAgainAfterDecline !== true) {
+    /**
+     * Vbeta-fix12 根因修复（课前分支）：同一节课被老师点过「本节课不用」后，**本节一律静默**，
+     * 与 askAgainAfterDecline 开关无关。
+     *
+     * 旧实现（fix7）在这里写了 `lessonSkip==='lesson-declined' && askAgain!==true`——开关一开，
+     * 本节拒绝这道闸就被放开；紧接着下面「今天问过」那道闸又被同一个开关一并放开，
+     * 两闸同时失效 → 老师课前点任意按钮（触发 SETTINGS_SET / ClassIsland change / 30s tick
+     * 都会重新 evaluate）就让同一节课反复弹窗。这与 fix7 设计文档「只放开拒绝记忆、不放开
+     * 今天问过，否则同一节课反复弹」的口径**正好相反**，是实现的逻辑颠倒。
+     *
+     * 正确的语义分工：
+     * - 本节拒绝（lessonSkip==='lesson-declined'，按「日期#节次」指纹命中）→ 本节永不重弹；
+     * - 「下一节课重新问」由下面 `asked-today` 的开关放行实现——下一节 lessonIndex 变化、
+     *   lessonSkip 不再命中 declined，只有按科目记的 asked 还拦着，此时才需要开关放行。
+     */
+    if (input.lessonSkip === 'lesson-declined') {
       return { ask: false, reason: 'lesson-declined', subject, subjectLabel: preLabel };
     }
-    // 同上：开关打开时，「今天问过」也不能拦住下一节（否则同一科第二次课永远不会再问）
-    if (
-      isAskedToday(input.memory, input.date, subject) &&
-      !(input.askAgainAfterDecline === true && input.lessonSkip === 'lesson-declined')
-    ) {
+    // Vbeta-fix12：askAgain 只放开「下一节」的「今天问过」拦截；同一节早已在上一行 return。
+    if (isAskedToday(input.memory, input.date, subject) && input.askAgainAfterDecline !== true) {
       return { ask: false, reason: 'asked-today', subject, subjectLabel: preLabel };
     }
     const lead: number =
@@ -566,16 +577,20 @@ export function shouldAskLessonConsent(input: ConsentAskInput): ConsentAskResult
   if (subject === null) return { ask: false, reason: 'subject-not-primary', subject: null };
   if (input.pending === true) return { ask: false, reason: 'already-pending', subject };
   if (input.lessonSkip === 'late-entry') return { ask: false, reason: 'late-entry', subject };
-  if (input.lessonSkip === 'lesson-declined' && input.askAgainAfterDecline !== true) {
+  /**
+   * Vbeta-fix12 根因修复（课中分支，与课前分支同一口径）：同一节课被拒绝后本节一律静默，
+   * 与 askAgainAfterDecline 无关。旧实现让开关放开这道闸、又用同一个开关放开
+   * 「今天问过」，两闸同失 → 同一节课反复弹窗（详见课前分支的同名注释）。
+   */
+  if (input.lessonSkip === 'lesson-declined') {
     return { ask: false, reason: 'lesson-declined', subject };
   }
   /**
-   * Valpha-fix7：`askAgainAfterDecline` 打开、且本节是「老师拒绝过」的那一节时，
-   * 「今天问过这一科」也不能拦住 —— 否则同一科目当天第二次课永远不再问，
-   * 老师的拒绝就变成了"今天这科彻底放弃"，与开关的文案（只影响当节）不符。
+   * Vbeta-fix12：askAgain 只放开「下一节」的「今天问过」拦截。
+   * 下一节 lessonIndex 变化 → lessonSkip 不再命中 declined，只有按科目记的 asked 还拦着，
+   * 此时开关才该放行（这才是 fix7「拒绝后下一节继续弹」的真实意图）。
    */
-  const declineOverride = input.askAgainAfterDecline === true && input.lessonSkip === 'lesson-declined';
-  if (!declineOverride && isAskedToday(input.memory, input.date, subject)) {
+  if (isAskedToday(input.memory, input.date, subject) && input.askAgainAfterDecline !== true) {
     return { ask: false, reason: 'asked-today', subject };
   }
   const minutes: number | null = normalizeMinutesToClassEnd(input.minutesToClassEnd);

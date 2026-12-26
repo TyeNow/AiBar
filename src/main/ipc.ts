@@ -115,8 +115,70 @@ import {
   parseLabSceneSpec,
   validateLabSceneSpec,
 } from '../shared/lab-scene';
+/** Vbeta-fix1：2D 平面实验的提示词单一真源，桌面端本地链路与云端补充共用 */
+import { planePromptSection } from '../shared/lab-plane';
+import { drag3DPromptSection } from '../shared/lab-drag3d';
 // Valpha-fix14：删掉 fix13 的「格式 A 选实验 / lab-rich / overrides」主路径。
 // 模型每道题实时写一份 DSL 场景，本地校验 + 解释执行；内置实验库只作左侧手动可玩实验。
+
+/**
+ * Vbeta-fix1：云端网关的 scene system prompt 仍是**纯 3D 规范**，而服务端代码不在这个
+ * EXE 里——线上没部署新版之前，我们改不到它。桌面端于是把「按题判断 2D/3D + 平面
+ * DSL 写法 + 3D 可拖手柄写法」作为一段**固定**补充文本随 scene 请求下发，云端
+ * buildMessages 会把它拼进 user prompt（fix23 起 text 只作为题目补充，不再重复整段
+ * 生成指令，所以这里不冲突）。
+ *
+ * 结果：只装这个 EXE 就能按题出 2D 电路图 / 动点 / 滑片，以及 3D 可拖的化学键 /
+ * 原子间距，不必等服务端升级；文本对每个请求都相同 → 同题缓存指纹稳定；
+ * 3D 静态细则仍由云端 system 提供，不重复搬运。
+ *
+ * Vbeta-fix2 真机补充：模型仍可能优先听 system 的 3D 硬规范，把电路题画成
+ * 「网格 + 几根坐标轴」的空壳（读数算对、画面没东西）。所以生成链路另外显式开启
+ * rescuePlane（见 parseLabSceneSpec 的 opts.rescuePlane），本地把这类场景按题意
+ * 重解释成可拖 2D 图；本段文本同时改了首行，云端 fingerprintOf 含 text，
+ * 因此旧的 3D 空壳同题缓存不会再被命中，老师装上新 EXE 第一次点就能看到变化。
+ *
+ * Vbeta-fix3 真机补充：老师指出「没有滑动变阻器的题目竟然硬加上」—— 除了本地
+ * 救援层改成按题取元件，下发给模型的规范也必须禁止凭空造元件，否则模型照样
+ * 会给一道只有电源 / 表头 / 电阻的题塞 rheostat、开关和滑片。首行同步递增，
+ * 刷新云端同题缓存指纹。
+ *
+ * Vbeta-fix5 全面功能检查补充：自建题库里「没有滑动变阻器，也没有开关」「电路中
+ * 不用电压表，改用电流表」这类**否定句**仍会被模型读成肯定语境。本地救援层虽然已
+ * 用 negatedOnly() 把错误元件纠正掉，但上游若继续吐错元件，老师看到的第一帧就是
+ * 错的、还得等一轮本地重解释。所以把「否定句按否定处理」显式写进本节与
+ * planePromptSection()。首行再递增一次，刷新云端 fingerprintOf（含 text）里的同题
+ * 缓存，避免装上新 EXE 还吃到旧的错误 JSON。
+ *
+ * Vbeta-fix6 真机补充：一道「平行板电场中带电粒子运动」的原题是上下两条极板 +
+ * 两条虚线抛物线的**平面示意图**，却被生成成 3D，画面只剩一块棕色板和几根彩线；
+ * 题目明写「不计…重力」「沿垂直于电场方向射入」，参数区却冒出「重力 g 9.80」和
+ * 「初始角 θp 35°」。前者是 2D 判定表没覆盖运动轨迹题，后者是只约束了元件没约束
+ * 参数。本节同时补这两条，首行递增刷新同题缓存。
+ */
+const SCENE_VIEW_HINT = [
+  '【Vbeta-fix11 场景规范补充 · 这是规则不是题目；与 system 里只描述 3D 的部分冲突时，以本节为准】',
+  '第一原则：先看清屏幕上的题，**再决定 view**。电路图、平面几何、光路图、受力图、函数图像一律写 "view":"2d"；**平行板电场 / 带电粒子偏转轨迹 / 抛体运动 / 打在极板上的示意图 / 运动轨迹图也一律 "view":"2d"** —— 这类原题就是上下两条极板加两条虚线轨迹，压成 3D 只会剩一块板和几根彩线。只有真正立体结构（立体几何、分子构型、晶胞、空间磁场）才写 "view":"3d"。',
+  '2D 必须给 plane（elements / wires / draggables / params / readouts / animation）。只画题目图上真实存在的元件：题目没写滑动变阻器就不要画 rheostat，没写开关就不要画 switch，没写电压表就不要画 voltmeter；「电流表改装为电压表」说的是改装目标，不是另有一只表。平行板电场题要画**两块极板**、P/Q 两个粒子和两条打到同一点的轨迹，别只画一块板。',
+  '**参数必须按题取，严禁造题干里没有或被明确排除的量**：题目写「不计…重力」就不要给重力加速度 g / 重力参数；写「沿垂直于电场方向射入 / 水平射入」就不要给初始角 θ；题目没提到的角度、摩擦系数、阻力系数一律不造。题目给的量（板长、板间距、初速度、电荷量之比等）才写进 params。本地校验层会剔除凭空造的参数。',
+  '**否定句按否定处理**：题干写「没有滑动变阻器」「没有开关」「不用电压表」「电路中不含电流表」时，该元件一律不画、也不写进 draggables / params；不要因为示例里有就顺手抄进去。反之「无论开关是否闭合」「内阻不计」不是否定元件，开关照画。本地校验层还会按否定语境复核，输出错误元件会被纠正。',
+  '只有题目本身有滑片、动点、开关、可调量时，才在 draggables 里声明对应手柄；题目没有可拖量就不要凭空造手柄或 x/sw 参数，把数值放进 params 让老师在下方调即可。',
+  planePromptSection(),
+  '',
+  // 3D 拖动规范同样随请求下发：未升级云端只会给纯 3D 静态规范，
+  // 没有这段就永远生成不出 drags，化学键 / 动点只能靠下面拉滑块。
+  drag3DPromptSection(),
+  '',
+  '【3D 场景输出前自检（仅 view:"3d" 时核对，能避免"空壳被打回重做"）】',
+  '写 3D 前按这份清单核对，任一条不满足就补到满足：',
+  '  · 物体（objects）至少 4 个实体（box / sphere / cylinder / plane / polyhedron / lattice / curve / surface / field / glyph / ring / arc / measure 等），且其中至少 1 个是体/面类（sphere / cylinder / box / plane），不能只画线和箭头当"实验"。',
+  '  · 组件种类（kind）至少 3 种，让每道题看起来不一样，别所有题都用同一堆同类物体。',
+  '  · readouts 至少 2 条，且其中至少 1 条的表达式引用了题目 params（不能写常数冒充计算，否则界面一直显示同一个数，学生看不出规律）。',
+  '  · 每个 drags 里的 param 都已声明；drags 与 readouts 引用同一个参数，拖动手柄读数才联动。',
+  '  · 复合原语（polyhedron / lattice / curve / surface / field / glyph / ring / arc / measure）可用来拼出题目真实几何，不要为了凑数硬堆无关物体。',
+  '',
+  '【生成前最后一道自检】输出 JSON 前逐条核对：① params 里每个量要么被某条读数表达式引用、要么被某元件 at/points 引用、要么题干明确提到，其余一律删掉（死控件会让老师拖动无反应）；② 每条读数表达式里的变量都必须已在 params 声明，且读数要写成"含参数的公式"而不是写死的数字；③ 每个 element 都对应题图真实元件，不照抄示例；④ 每个 draggable / drag 的 param 都已声明；⑤ 3D 场景另需满足上面"3D 场景输出前自检"的实体数 / 种类 / 读数门槛；⑥ 若写了 motion 动态仿真：导数必须用示意归一化参数（别把电子电荷 e、电子质量 m 这类真实极端常量直接塞进导数，否则加速度到 1e11、速度超光速、位移飞出宇宙），且周期 / 交变驱动必须依赖 t（如 a0*cos(2*pi*t/T)），漏写 t 会变成单向匀加速一去不回；⑦ 参数名不要与内置常量（pi e mu0 eps0 c G k h）重名——电子电荷用 e0/q、弹簧劲度用 kk/stiff、万有引力常量用 G0，否则会被同名常量覆盖导致物理静默错乱。',
+].join('\n');
 
 /**
  * N13 摘要浮窗的单例（由 registerIpc 创建）。
@@ -512,7 +574,7 @@ export async function handleWindowCommand(
       windows.dockBall(cmd.edge, cmd.placement);
       return;
     case 'undock-ball':
-      windows.undockBall(cmd.placement);
+      windows.undockBall(cmd.placement, cmd.restoreAt);
       return;
     case 'ball-moved':
       windows.ballMoved(cmd.placement);
@@ -664,7 +726,20 @@ export async function handleWindowCommand(
     // 显式入口（托盘菜单 / 设置页 / 球面徽标）：直接开实验台，不看主动模式。
     case 'request-diagram':
     case 'open-lab': {
-      await handleOpenLab(deps);
+      // 「重新读题」/ 显式打开：强制绕过同题秒回缓存，让老师拿到当前屏幕的新结果
+      await handleOpenLab(deps, true);
+      return;
+    }
+    /**
+     * Vbeta-fix4：不生成、直接给可玩实验。
+     * 生成失败 / 取消后的小窗按钮走这里；老师也可以用它在没网、没 Key 的情况下
+     * 单独验收实验台 UI，不必陪着一次注定失败的按题生成再等一轮。
+     */
+    case 'open-lab-local': {
+      labGeneratingPending = false;
+      const base = localLabSession(deps);
+      labSession = base;
+      windows.showLab(base);
       return;
     }
     case 'close-lab': {
@@ -676,7 +751,12 @@ export async function handleWindowCommand(
        * 现在先 `cancelLabGeneration()`：abort 在途的模型请求 + 让这一代的所有
        * 结果推送失效；`windows.closeLab()` 再广播 LAB_STOP 停播放并收起窗口。
        */
+      const wasGenerating = labGeneratingPending;
       cancelLabGeneration();
+      labGeneratingPending = false;
+      // 生成中小窗的点「× / 取消」也走这里：不弹主窗口，但留一条常驻、
+      // 带「打开内置实验」按钮的结果条，绝不让老师点完取消后满屏空白。
+      if (wasGenerating) dismissLabProgress(deps.windows);
       deps.windows.closeLab();
       return;
     }
@@ -880,6 +960,120 @@ let labSession: LabSession | null = null;
  */
 const labGate = new LabGenerationGate();
 
+/**
+ * Vbeta-fix3：一次「按题生成」等待结果期间，主实验台窗口**不弹出**。
+ *
+ * 老师原话：「在以前的版本我说过在点击球后会只弹出一个小窗显示生成中
+ * 而不是弹出这个主窗口」。以前 handleOpenLab 先 showLab(pending) 把内置单摆
+ * 大窗推上来再后台生成 —— 点完球半屏被一个不相干的实验盖住，等模型返回
+ * 才换成题解。现在生成期间只有一条常驻小窗（带「取消」），生成成功才
+ * showLab；失败 / 取消都不弹主窗口。
+ */
+let labGeneratingPending = false;
+
+/**
+ * Vbeta-fix6：同题场景秒回缓存。
+ *
+ * 老师讲一道题会反复点球 / 切窗口 / 重开实验台，原来每次都要重截屏、重编码
+ * JPEG、再跑一整轮视觉模型（35~55 秒）。这里用 questionKey（截图感知哈希）
+ * 做键，命中就直接把上次成功生成的场景推给实验台：0 网络、0 模型调用，
+ * 首帧从几十秒降到「截个图」的量级。
+ *
+ * TTL 5 分钟：同一节课里同一题稳定秒回，换页讲新题自然过期；「重新读题」
+ * 走 forceRefresh 强制绕过，老师想重新生成时不会被旧结果卡住。
+ */
+const SCENE_CACHE_TTL_MS = 5 * 60_000;
+/** 一节课最多留 24 道题的秒回结果；超出淘汰最旧，避免场景对象常驻内存 */
+const SCENE_CACHE_MAX = 24;
+type SceneCacheEntry = { session: LabSession; at: number; sig: string };
+const sceneResultCache = new Map<string, SceneCacheEntry>();
+
+/**
+ * 生成配置指纹：老师在设置里换了网关 / 凭据 / 本地 Key 后，同一道题不能继续
+ * 秒回旧结果。取舍：不监听设置变更事件去清缓存（链路长、容易漏），而是在命中
+ * 时比对指纹 —— 改动面最小，且不影响正常同题秒回。
+ */
+function sceneConfigSignature(s: Settings): string {
+  try {
+    return JSON.stringify({
+      cloudEnabled: s.cloud?.enabled === true,
+      cloudBase: s.cloud?.baseUrl ?? '',
+      cloudToken: s.cloud?.token ?? '',
+      cloudConfig: s.cloud?.config ?? null,
+      apiKey: s.apiKey ?? '',
+      visionKey: s.visionApi?.apiKey ?? '',
+      diagramKey: s.diagramApi?.apiKey ?? '',
+    });
+  } catch {
+    return '';
+  }
+}
+
+/** 统一写入口：写入时清掉不再访问的过期项，并限制条目总数（Map 保持插入顺序） */
+function cacheSceneResult(key: string, session: LabSession, sig: string): void {
+  const now = Date.now();
+  for (const [k, v] of sceneResultCache) {
+    if (now - v.at >= SCENE_CACHE_TTL_MS) sceneResultCache.delete(k);
+  }
+  if (sceneResultCache.size >= SCENE_CACHE_MAX) {
+    const oldest = sceneResultCache.keys().next().value;
+    if (oldest !== undefined) sceneResultCache.delete(oldest);
+  }
+  sceneResultCache.set(key, { session, at: now, sig });
+}
+const LAB_PROGRESS_TOAST_ID = 'lab-generating';
+
+/** 生成中小窗：durationMs: 0 常驻，「取消」走已有的 close-lab 命令中止整代 */
+function showLabProgress(windows: WindowManager, message: string): void {
+  const payload: ToastPayload = {
+    id: LAB_PROGRESS_TOAST_ID,
+    kind: 'info',
+    title: 'AI 按题生成实验',
+    message,
+    durationMs: 0,
+    action: { label: '取消', cmd: { cmd: 'close-lab' } },
+  };
+  windows.showToast();
+  windows.broadcast(IPC.TOAST_SHOW, payload);
+}
+
+/**
+ * 结束小窗：用同一个 id 覆盖常驻条，换成结果条。
+ * ToastWindow 的 addToast 按 id 去重，所以不需要新增 dismiss 通道。
+ *
+ * Vbeta-fix4：失败条带「重新读题」动作并留出 9 秒（原 7 秒 + 自动消失，
+ * 老师还没看清原因整屏就没了）。更关键的是失败时主流程会**打开内置实验台**，
+ * 这条只负责说清楚「为什么不是按题生成的实验」，不再是唯一的可见反馈。
+ */
+function finishLabProgress(windows: WindowManager, ok: boolean, message: string): void {
+  const payload: ToastPayload = {
+    id: LAB_PROGRESS_TOAST_ID,
+    kind: ok ? 'success' : 'error',
+    title: ok ? '生成完成' : '生成未成功，已打开内置实验',
+    message: (message || (ok ? '实验已生成' : '请稍后重试或检查模型配置')).slice(0, 120),
+    durationMs: ok ? 3000 : 9000,
+    ...(ok ? {} : { action: { label: '重新读题', cmd: { cmd: 'open-lab' as const } } }),
+  };
+  windows.broadcast(IPC.TOAST_SHOW, payload);
+}
+
+/**
+ * 老师点「取消 / ×」：不弹主窗口，但结果条**常驻**且带「打开内置实验」按钮。
+ * fix3 这里给的是 1.5 秒自动消失的「已取消」，于是取消后同样满屏空白、
+ * 连实验台都打不开 —— 正是老师说的「窗口都消失了，我验证都没法」。
+ */
+function dismissLabProgress(windows: WindowManager): void {
+  const payload: ToastPayload = {
+    id: LAB_PROGRESS_TOAST_ID,
+    kind: 'info',
+    title: '已取消',
+    message: '已停止按题生成。想直接验收实验台，点右边按钮。',
+    durationMs: 0,
+    action: { label: '打开内置实验', cmd: { cmd: 'open-lab-local' } },
+  };
+  windows.broadcast(IPC.TOAST_SHOW, payload);
+}
+
 /** 开新的一代：先叫停上一代（连点球 / 连点「重新读题」不会叠两次生成） */
 function beginLabGeneration(): LabGenerationTicket {
   return labGate.begin();
@@ -935,9 +1129,29 @@ function localLabSession(deps: IpcDeps): LabSession {
   );
 }
 
-/** 老师点球 / 托盘 / 设置页：先立刻开窗给一个可玩的内置实验，再按设置决定是否读题生成 */
-async function handleOpenLab(deps: IpcDeps): Promise<void> {
+/**
+ * 老师点球 / 托盘 / 设置页：生成期间只弹「生成中」小窗，**生成结束后必有落点**。
+ *
+ * Vbeta-fix3 不再「先立刻开窗给一个可玩的内置实验」——那个大窗才是老师
+ * 说的「不应该弹出来的主窗口」。但 fix3 走过头了：失败 / 取消 / 异常三条路径
+ * 也一并不开窗，而底层 runAiScene 仍按「窗口已开」的假设把内置实验 push 进来，
+ * 结果老师看到「正在生成实验」→ 错误条几秒后消失 → 满屏空白、连实验台都打不开。
+ *
+ * Vbeta-fix4 的边界：
+ *  - 生成**中**：只有小窗，主实验台一次都不 show（老师的要求原样保留）；
+ *  - 生成**成功**：开实验台，带 AI 场景；
+ *  - 生成**失败 / 异常**：开实验台，带可玩的内置实验 + 如实说明原因，
+ *    老师立刻能拖参数、看动画、验证 UI，绝不会被晾在空桌面上；
+ *  - 老师**取消**：不抢屏开大窗，但留一条常驻、带「打开内置实验」按钮的小窗；
+ *  - 任何路径 `labGeneratingPending` 都无条件复位，状态机不会卡在「生成中」。
+ */
+async function handleOpenLab(deps: IpcDeps, forceRefresh = false): Promise<void> {
   const { store, windows } = deps;
+  /** 生成中重复点球：只把小窗重新显示，不重复截屏 / 烧一次模型 */
+  if (labGeneratingPending) {
+    showLabProgress(windows, '正在读屏幕上的题目生成实验…（可点「取消」停止）');
+    return;
+  }
   /**
    * Valpha-fix11：**这里不再顺手把 activeMode 打开**。
    *
@@ -954,23 +1168,49 @@ async function handleOpenLab(deps: IpcDeps): Promise<void> {
   const s = store.getSettings();
   const hasKey = Boolean(s.diagramApi?.apiKey || s.apiKey || s.visionApi?.apiKey);
   const auto = s.labAutoAi !== false;
-  // 先推一个「能玩」的会话：窗口立刻有画面，不让老师对着空白等模型
-  const pending: LabSession = auto
-    ? {
-        ...base,
-        note: hasKey
-          ? '正在读屏幕上的题目生成实验…（失败会自动保留这个内置实验，不会白屏）'
-          : '没填模型 API Key，先给你一个内置实验；到「设置 → 模型与 API → 图解模型」填好后，点球会按题目自动生成。',
-      }
-    : base;
-  labSession = pending;
-  windows.showLab(pending);
-  if (!auto) return;
-  // 读题生成在后台跑，成功就推新场景覆盖；失败只更新提示语，不动当前实验。
+  if (!auto) {
+    // 没开「按题生成」就没有等待过程，直接给内置实验（老师主动开的工具，不算抢屏）
+    labSession = base;
+    windows.showLab(base);
+    return;
+  }
+
+  /**
+   * 生成期间**只**显示一条常驻小窗，主实验台一次都不 show。
+   * labSession 先放兜底数据但不推送到窗口；runAiScene 结束（成功或失败）时
+   * pushLabSpec 都会把可玩的规格写进 labSession，届时 showLab 即可带出画面。
+   */
+  labSession = base;
+  labGeneratingPending = true;
+  const cloudReady = Boolean(s.cloud?.enabled && s.cloud?.token?.trim() && s.cloud?.config);
+  showLabProgress(
+    windows,
+    hasKey || cloudReady
+      ? '正在读屏幕上的题目生成实验…（可点「取消」停止）'
+      : '正在尝试按题生成…（未配置模型时会保留内置实验）',
+  );
+
   // fix16：给它一个可被「叉掉题解」中止的代次；取消后不再打印误导性的失败日志。
   const { gen, signal } = beginLabGeneration();
-  void runAiScene(deps, gen, signal).then((r) => {
-    if (!r.ok && !signal.aborted) console.info('[ipc][fix6] 按题生成未成功：', r.message);
+  /**
+   * 唯一的收尾出口：先把「生成中」标志无条件复位（否则一旦某条分支提前 return，
+   * 之后每次点球都只会重新显示进度条，状态机永久卡死），再判代次是否还有效。
+   */
+  const settle = (r: { ok: boolean; message: string }): void => {
+    labGeneratingPending = false;
+    // 已被取消 / 被「重新读题」的新一代接管：整包丢弃，保留取消条，不弹窗
+    if (!labGate.isLive({ gen, signal }) || signal.aborted) return;
+    finishLabProgress(windows, r.ok, r.message);
+    /**
+     * fix4：**失败也开窗**。runAiScene 的所有失败路径都会 push 一份
+     * 「保留当前实验」的可玩规格（note 里写清失败原因），这里把它显示出来。
+     * 老师点球是为了看实验，AI 没成功就给内置的可玩实验，而不是什么都不给。
+     */
+    if (labSession) windows.showLab(labSession);
+    if (!r.ok) console.info('[ipc][fix4] 按题生成未成功，已打开内置实验：', r.message);
+  };
+  void runAiScene(deps, gen, signal, forceRefresh).then(settle).catch((err) => {
+    settle({ ok: false, message: errMessage(err) });
   });
 }
 
@@ -997,6 +1237,7 @@ async function runAiScene(
   deps: IpcDeps,
   gen: number,
   signal: AbortSignal,
+  forceRefresh = false,
 ): Promise<{ ok: boolean; message: string }> {
   const { store, ai, screenshot } = deps;
   const base = labSession ?? localLabSession(deps);
@@ -1015,17 +1256,37 @@ async function runAiScene(
       const display = screen.getPrimaryDisplay();
       const shot = await screenshot.capture(display.id, null);
       if (signal.aborted) return labCancelled();
-      // 发给云端模型的图缩到 1024 并转 JPEG（与本地同口径，体积与编码时间都大幅下降）
-      const imageUrl = visionSizedDataUrl(shot.path);
       const subject = base.subject;
       /**
        * fix23：稳定的题目键。用截图的 9×8 dHash，而不是「截图 base64 的 SHA-256」——
        * 后者只要光标/时钟动一下就变，线上实测 4 次生成 4 个不同指纹、缓存命中 0 次。
-       * 这个键同时用于：① 社区优先查询 ② 云端同题缓存 ③ 样本上报。
+       * 这个键同时用于：① 社区优先查询 ② 云端同题缓存 ③ 样本上报 ④ fix6 本地秒回缓存。
        */
       const questionKey = questionKeyFromScreenshot(shot.path);
-      /** 总耗时预算：视觉模型本来就慢，失败后无条件再等一整轮是老师最能感知的卡顿 */
-      const MAX_TOTAL_MS = 90_000;
+      /**
+       * Vbeta-fix6：同题秒回。命中时连 JPEG 编码都省掉（只有未命中才需要给模型发图），
+       * 直接把上次成功生成的场景推回实验台。
+       */
+      const cached = forceRefresh || !questionKey ? undefined : sceneResultCache.get(questionKey);
+      if (cached && cached.sig === sceneConfigSignature(s) && Date.now() - cached.at < SCENE_CACHE_TTL_MS) {
+        const next: LabSession = {
+          ...cached.session,
+          note: `${cached.session.note}（同题秒回，本次未调用模型）`,
+          ts: Date.now(),
+        };
+        if (!push(next)) return labCancelled();
+        return { ok: true, message: '已从同题缓存秒回（未调用模型）' };
+      }
+      if (cached) sceneResultCache.delete(questionKey);
+      // 发给云端模型的图缩到 1024 并转 JPEG（与本地同口径，体积与编码时间都大幅下降）
+      const imageUrl = visionSizedDataUrl(shot.path);
+      /**
+       * Vbeta-fix6：总预算 90 秒 → 55 秒，单轮上限 60 秒 → 35 秒。
+       * 老师感知的「点球到出图」最坏要等 90 秒以上，是这次提速的主要抱怨点。
+       * 视觉模型本身的推理时间压缩不了，但「失败后再白等一整轮」和「单次给到
+       * 60 秒」是纯本地策略 —— 失败路径 fix4 已保证一定落到可玩实验台，不会白屏。
+       */
+      const MAX_TOTAL_MS = 55_000;
       const MAX_SCENE_TRIES = 2;
       let parsed: ReturnType<typeof parseLabSceneSpec> | null = null;
       let lastReason = '模型没有返回内容';
@@ -1046,7 +1307,7 @@ async function runAiScene(
           lastReason = `上一次生成耗时过长（已用 ${Math.round((Date.now() - startedAt) / 1000)} 秒），不再自动重试`;
           break;
         }
-        const attemptTimeoutMs = Math.max(5_000, Math.min(60_000, remainingMs));
+        const attemptTimeoutMs = Math.max(5_000, Math.min(35_000, remainingMs));
         /**
          * fix23：`text` 必须是**稳定的题目补充**，不再把整段生成指令发给云端。
          * 云端 buildMessages 会自己拼 buildSceneUserPrompt；以前桌面端发一整段指令，
@@ -1054,9 +1315,14 @@ async function runAiScene(
          * 上一轮的失败原因，模型看到的是自相矛盾的两套要求。
          * 重试的具体缺口走独立的 retryHint（只进提示词、不进缓存指纹）。
          */
+        // Vbeta-fix1：重试提示按 view 分档。以前一律拿 3D 的「≥4 实体 / ≥3 组件」
+        // 去骂 2D 平面图，模型改对了 2D 也会被这句话劝回 3D，两轮全废。
         const retryHint = attempt === 1 ? '' : [
           `上一轮被本地校验打回：${lastReason}`,
-          '请逐条修正后重新输出完整 JSON：≥4 实体、≥3 种组件、≥2 条可计算读数且引用 params 里的参数；',
+          '请沿用上一轮自己选的 view 重新输出完整 JSON，不要中途换视图：',
+          '· view:"2d"：写 plane（elements / wires / draggables / params / readouts / animation），至少 1 个元件 + 1 个可拖对象 + 1 条读数；不写 objects，也不适用 3D 的实体数规则；',
+          '· view:"3d"：≥4 实体、≥3 种组件、≥2 条可计算读数且引用 params 里的参数；',
+          '  有可动结构（键长 / 键角 / 原子间距 / 动点）就在顶层写 drags 绑定该参数，让老师能在 3D 图上拖黄色手柄；',
           '读数用数值表达式（如 2*pi*sqrt(L/g)），不要写方程、等式或选项列表；',
           '复合原语按约定字段名写，label 只保留 4 个以内。只输出 JSON 对象，不要代码块。',
         ].join('\n');
@@ -1066,7 +1332,9 @@ async function runAiScene(
           const r = await ai.cloudComplete({
             task: 'scene',
             subject: subject ?? undefined,
-            text: '',
+            // Vbeta-fix1：固定的 2D/3D 规范补充（见 SCENE_VIEW_HINT），
+            // 让未升级的云端也能按题生成 2D；不要再改回整段生成指令。
+            text: SCENE_VIEW_HINT,
             imageBase64: imageUrl,
             questionKey,
             retryHint: retryHint || undefined,
@@ -1098,7 +1366,9 @@ async function runAiScene(
         }
         // 云端已把 JSON 解析成对象；本地再跑一遍「富校验」（≥4 实体 / ≥3 组件 / ≥2 读数引用题目参数）
         const validated =
-          scene && typeof scene === 'object' ? parseLabSceneSpec(JSON.stringify(scene), { requireRich: true }) : null;
+          scene && typeof scene === 'object'
+            ? parseLabSceneSpec(JSON.stringify(scene), { requireRich: true, rescuePlane: true })
+            : null;
         if (validated && validated.ok) {
           parsed = validated;
           communityHit = hit;
@@ -1161,6 +1431,8 @@ async function runAiScene(
         ts: Date.now(),
         scene: spec,
       };
+      // Vbeta-fix6：成功场景按题目指纹缓存，下次同题秒回（缓存只收成功结果）
+      if (questionKey) cacheSceneResult(questionKey, next, sceneConfigSignature(s));
       if (!push(next)) return labCancelled();
       return { ok: true, message: communityHit ? `已从社区复用「${spec.title}」（未调用模型）` : `云端已按题目生成「${spec.title}」` };
     } catch (err) {
@@ -1241,7 +1513,7 @@ async function runAiScene(
       // fix14：唯一路径 —— 模型实时写的 DSL 场景，校验与「真实验」验收一次做完。
       // requireRich 把「≥4 实体 / ≥3 种组件 / ≥2 读数 / 读数引用题目参数」钉在校验层，
       // 不再放在主进程里手数 solids，也不会再因为「只有一个实体」就悄悄切模板。
-      const scene = parseLabSceneSpec(raw, { requireRich: true });
+      const scene = parseLabSceneSpec(raw, { requireRich: true, rescuePlane: true });
       if (scene.ok) {
         parsed = scene;
         break;
@@ -2771,6 +3043,8 @@ export function registerIpc(deps: IpcDeps): void {
   /** Valpha-fix6：老师在实验台里主动点「让 AI 读题生成实验」，才截屏 + 调模型（与点球的自动生成共用 runAiScene） */
   ipcMain.handle(IPC.LAB_AI_PICK, async (): Promise<{ ok: boolean; message: string }> => {
     // fix16：「重新读题」也开新代，同样能被 × 中止，且不叠加在自动生成之上
+    // Vbeta-fix3：清掉「生成中等待」标记，避免上一代的 .then 再弹一次主窗口
+    labGeneratingPending = false;
     const { gen, signal } = beginLabGeneration();
     return runAiScene(deps, gen, signal);
   });
@@ -3459,7 +3733,15 @@ export function registerIpc(deps: IpcDeps): void {
    */
   ipcMain.handle(IPC.CONSENT_DECIDE, (e, decision: LessonConsentDecision) => {
     const win = windows.getConsentWindow();
-    if (!win || BrowserWindow.fromWebContents(e.sender) !== win) {
+    // Vbeta-fix9 关键修复：不要用 BrowserWindow.fromWebContents(e.sender) 做校验。
+    // 许可窗是「模态子窗」（modal:true, parent:ball），其 e.sender 虽是子窗自身 webContents，
+    // 但 fromWebContents 在某些 Electron 版本会把模态子窗解析回父窗，导致合法答复被误判为
+    // 「非许可窗」而丢弃——gate.decide 永不执行，gate.pending 常驻，窗口每 30s 被 evaluate 重弹，
+    // 且因 payloadKey 不变 decidedRef 不复位、取消按钮变死键 → 用户看到的「点取消一直弹窗」。
+    // 真正的安全边界在 consentGate.decide 内部的 validateConsentDecision（比对 requestId/
+    // subject/lessonIndex/date），外窗造不出匹配当前 pending 的 requestId，无法伪造合法答复。
+    // 这里只做轻量存在性 + 发送方 webContents 直比（不经由 fromWebContents，避免父窗误判）。
+    if (!win || win.webContents !== e.sender) {
       console.warn('[ipc] CONSENT_DECIDE 来自非许可窗，已忽略');
       return false;
     }

@@ -44,7 +44,8 @@ test('fix14：lab-rich 模板解析器已从源码与产物里删除', () => {
 
 test('fix14：生产链路只剩「模型实时 DSL」一条解析路径', () => {
   const ipc = read('src/main/ipc.ts');
-  assert.match(ipc, /parseLabSceneSpec\(raw, \{ requireRich: true \}\)/, '唯一解析入口');
+  // Vbeta-fix2：唯一解析入口不变，只是多了一个显式开启的视图纠偏开关
+  assert.match(ipc, /parseLabSceneSpec\(raw, \{ requireRich: true, rescuePlane: true \}\)/, '唯一解析入口');
   assert.doesNotMatch(ipc, /parseAiRichPick|makeSessionOverrides|matchRichExperiment|richPick|richCatalogText/);
   assert.doesNotMatch(ipc, /overrides:/, '不许再给会话贴一层模板题文');
   assert.match(ipc, /source: 'local', note: message/, '两轮失败保留当前实验，不切本地模板兜底');

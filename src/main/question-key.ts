@@ -50,7 +50,29 @@ export function dHashFromBitmap(bmp: Buffer, width: number, height: number): str
       }
     }
   }
-  return hex;
+  return hasEnoughInfo(hex) ? hex : '';
+}
+
+/**
+ * Vbeta-fix7：低信息哈希不能当题目指纹。
+ *
+ * 纯白 / 纯黑 / 几乎无明暗变化的截图会算出全 0（或几乎全同）的 64 bit，
+ * 于是「白底 PPT 上两道不同的题」键完全相同 —— 同题秒回会把上道题的实验
+ * 推给下一道题，社区查询也会取错样本。宁可这类截图不缓存、不查社区，
+ * 每次正常生成，也不能给错结果。
+ *
+ * 判据：0 / 1 里较少的一方少于 4 位（64 位中）视为信息不足。
+ */
+function hasEnoughInfo(hex: string): boolean {
+  if (hex.length < 4) return false;
+  let ones = 0;
+  for (const ch of hex) {
+    const v = Number.parseInt(ch, 16);
+    if (!Number.isFinite(v)) return false;
+    ones += (v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1) + ((v >> 3) & 1);
+  }
+  const total = hex.length * 4;
+  return Math.min(ones, total - ones) >= 4;
 }
 
 /** 从截图文件算题目键；失败返回空串 */

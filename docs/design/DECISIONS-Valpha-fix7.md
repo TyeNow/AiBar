@@ -86,13 +86,22 @@ fix5 的教训（N05）就是「PPT 修改幅度做了，但藏在折叠区里�
 判定链改在两处（`shouldAsk` 与 `evaluate`），因为这两条路径历史上曾经分叉过：
 
 ```ts
-// 拒绝过的那一节：只有「拒绝可撤销」时才继续往下判
-if (input.lessonSkip === 'lesson-declined' && input.askAgainAfterDecline !== true) { …返回不弹 }
-const declineOverride = input.askAgainAfterDecline === true && input.lessonSkip === 'lesson-declined';
-if (!declineOverride && isAskedToday(...)) { …返回不弹 }
+// Vbeta-fix12 修正后的正确判定链
+// ① 同一节课被拒绝 → 本节一律静默（与 askAgain 开关无关）
+if (input.lessonSkip === 'lesson-declined') { …返回不弹 }
+// ② askAgain 只放开「下一节」的「今天问过」拦截
+if (isAskedToday(...) && input.askAgainAfterDecline !== true) { …返回不弹 }
 ```
 
-注意第二条：只放开「拒绝」这一种记忆，**不放开「今天已经问过」**。否则打开开关会让同一节课反复弹。
+> **Vbeta-fix12 修正说明**：本文件原记录的 fix7 判定链（已废弃）写成
+> `lesson-declined && askAgain!==true` 加 `declineOverride`——开关一开，把「本节拒绝」
+> 和「今天问过」两道闸**同时**放开，导致同一节课老师点「取消」后，任何一次 evaluate
+> （课前点按钮→SETTINGS_SET、ClassIsland change、30s tick）都重弹，即
+> 「点任意按钮反复弹很多次」的 bug。修正后语义与下面这句设计意图才真正一致：
+> 只放开「下一节」的「今天问过」，绝不放开「本节拒绝」。同一节课拒绝即静默，
+> `lessonIndex` 变化的下一节才由 askAgain 放行重问。
+
+注意：只放开「下一节」的「今天问过」，**绝不放开本节拒绝**。否则打开开关会让同一节课反复弹。
 
 ### 清除记忆为什么不做二次确认，但必须回话
 

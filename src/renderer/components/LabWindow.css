@@ -133,22 +133,29 @@
 .lab-note-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--lab-cyan); }
 .lab-note-subject { margin-left: auto; flex: 0 0 auto; color: var(--lab-cyan); }
 
-/* ---------- 三栏 ---------- */
+/* ---------- Vbeta-fix1：上面画布、下面参数 ----------
+   老师明确要求删掉「内置实验」清单，并把参数从右侧 244px 窄栏挪到画布下方。
+   删掉清单后 .lab-main 只剩两个子元素（.lab-stage-wrap / .lab-params），
+   直接改成纵向 flex：画布吃掉剩余高度，参数贴底、限高 40% 独立滚动。
+   横向腾出的宽度不浪费 —— 参数分组在下方自动分列（见文件末尾 Vbeta-fix1 段）。 */
 .lab-main {
   flex: 1 1 auto;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 190px minmax(320px, 1fr) 244px;
+  display: flex;
+  flex-direction: column;
 }
-.lab-list, .lab-params {
+.lab-params {
+  flex: 0 0 auto;
   min-height: 0;
+  max-height: 40%;
   overflow-y: auto;
   background: var(--lab-panel);
+  border-left: none;
+  border-top: 1px solid var(--lab-border);
+  padding: 10px 14px 16px;
 }
-.lab-list { border-right: 1px solid var(--lab-border); padding: 10px 8px; }
-.lab-params { border-left: 1px solid var(--lab-border); padding: 12px 12px 20px; }
-.lab-list::-webkit-scrollbar, .lab-params::-webkit-scrollbar { width: 7px; }
-.lab-list::-webkit-scrollbar-thumb, .lab-params::-webkit-scrollbar-thumb { background: var(--lab-scroll); border-radius: 4px; }
+.lab-params::-webkit-scrollbar { width: 7px; }
+.lab-params::-webkit-scrollbar-thumb { background: var(--lab-scroll); border-radius: 4px; }
 .lab-list-title { font-size: 10.5px; color: var(--lab-muted); padding: 2px 6px 8px; letter-spacing: 0.4px; }
 .lab-group { margin-bottom: 10px; }
 .lab-group-label {
@@ -307,8 +314,9 @@
 .lab-brief { font-size: 11px; line-height: 1.65; color: var(--lab-muted); margin: 0 0 12px; }
 .lab-param { margin-bottom: 13px; }
 .lab-param-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 5px; }
-.lab-param-head label { font-size: 11.5px; color: var(--lab-label); }
-.lab-param-value { font-size: 11px; color: var(--lab-amber); font-variant-numeric: tabular-nums; }
+.lab-param-head label { font-size: 11.5px; color: var(--lab-label); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 数值靠右且不换行、不被挤压裁切（fix8：避免「滑片位置 0.66-」这类被窗口边缘截断） */
+.lab-param-value { font-size: 11px; color: var(--lab-amber); font-variant-numeric: tabular-nums; flex: 0 0 auto; white-space: nowrap; }
 .lab-range { width: 100%; height: 4px; accent-color: var(--lab-cyan); cursor: pointer; }
 .lab-select {
   width: 100%;
@@ -439,7 +447,8 @@
   }
   .lab-current strong { font-size: 12.5px; }
 
-  /* 单列：画布 → 工具条 → 参数（可滚）→ 实验列表（横向 chips） */
+  /* Vbeta-fix1：窄栏同样是「画布在上、参数在下」。
+     DOM 顺序已经如此，不再需要 order 搬动，也不再有实验清单需要沉底。 */
   .lab-main {
     display: flex;
     flex-direction: column;
@@ -455,45 +464,13 @@
   .lab-params {
     order: 3;
     flex: 0 0 auto;
-    max-height: 38%;
+    max-height: 42%;
     border-left: none;
     border-top: 1px solid var(--lab-border);
     padding: 10px 12px 14px;
   }
   .lab-params-title { margin-bottom: 4px; }
   .lab-brief { margin-bottom: 9px; }
-  .lab-list {
-    order: 4;
-    flex: 0 0 auto;
-    max-height: 84px;
-    display: flex;
-    gap: 6px;
-    /* 末项不要紧贴右边缘：横向滚动时最后一张卡被切一半看着像渲染坏了，
-       给右侧留出一张卡宽度的余量，让「还能往右滑」这件事看得出来。 */
-    padding: 8px 10px 8px 10px;
-    scroll-padding-right: 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-right: none;
-    border-top: 1px solid var(--lab-border);
-  }
-  .lab-list-title { display: none; }
-  .lab-group {
-    display: contents;
-  }
-  .lab-group-label { display: none; }
-  .lab-item {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 92px;
-    margin-bottom: 0;
-    padding: 6px 9px;
-    border-color: var(--lab-border);
-    background: var(--lab-panel-2);
-    white-space: nowrap;
-  }
-  .lab-item-title { font-size: 11.5px; }
-  .lab-item-sub { font-size: 9.5px; }
 
   .lab-hud { width: 150px; top: 8px; right: 8px; padding: 7px 8px; }
   .lab-hint-float { display: none; }
@@ -515,8 +492,105 @@
   .lab-btn { padding: 5px 8px; font-size: 11px; }
 }
 
-/* 拖宽到 900 以上：恢复三栏，老师想精修时不用换窗口 */
+/* 拖宽到 900 以上：Vbeta-fix1 不再恢复三栏，改成画布更高、参数分组铺成多列。
+   老师想精修时拖宽窗口即可，不会出现「左边一整列空着的实验清单」。 */
 @media (min-width: 900px) {
-  .lab-main { grid-template-columns: 186px minmax(300px, 1fr) 252px; }
   .lab-brief { max-height: none; }
+  .lab-params { max-height: 38%; }
 }
+
+/* ============================================================
+   Vbeta-fix1：2D 平面舞台 + 语义参数分组
+   ------------------------------------------------------------
+   2D 不走 WebGL：renderPlaneSvg() 产出内联 <svg>，外面这层负责缩放/平移
+   和拖动命中；参数区搬到画布下方后按组自动分列，不再竖着排一长条。
+   ============================================================ */
+.plane-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #0d1626;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+  cursor: default;
+}
+.plane-svg {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.plane-svg > svg { display: block; width: 100%; height: 100%; }
+.plane-svg [data-drag] { cursor: grab; }
+.plane-svg.has-hover [data-drag]:hover { filter: brightness(1.35); }
+.plane-svg.is-dragging, .plane-svg.is-dragging [data-drag] { cursor: grabbing; }
+/* 2D 由舞台自带的操作条统一提示，避免与 3D 的左下角浮动提示叠在一起 */
+.lab-stage.is-plane .lab-hint-float { display: none; }
+/* Vbeta-fix1：3D 场景存在可拖手柄时的操作提示。放在底部而不是 HUD 里，
+   避免和「实时读数」抢右上角空间；样式与 2D 的 .plane-stage-bar 对齐。 */
+.lab-drag-hint {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 209, 102, 0.4);
+  background: rgba(10, 18, 34, 0.86);
+  font-size: 10.5px;
+  color: #ffd166;
+  pointer-events: none;
+  user-select: none;
+}
+.plane-stage-bar {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--lab-border);
+  background: rgba(10, 18, 34, 0.86);
+  font-size: 10.5px;
+  color: var(--lab-muted);
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+.plane-zoom { color: var(--lab-amber); font-variant-numeric: tabular-nums; min-width: 34px; }
+.plane-mini-btn {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--lab-border);
+  background: var(--lab-panel-2);
+  color: var(--lab-text);
+  font-size: 10.5px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.plane-mini-btn:hover { border-color: var(--lab-blue); }
+.plane-tip { color: var(--lab-label-dim); }
+
+/* 参数分组：下方是整条横向空间，按 210px 自动分列 */
+.lab-param-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 6px 20px;
+  align-items: start;
+}
+.lab-param-group { min-width: 0; }
+.lab-param-group-title {
+  font-size: 10px;
+  color: var(--lab-cyan);
+  letter-spacing: .6px;
+  margin: 2px 0 9px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--lab-border);
+}
+.lab-param-switch { display: flex; flex-wrap: wrap; gap: 5px; }
+@media (max-width: 899px) {
+  .lab-param-groups { grid-template-columns: 1fr; gap: 0; }
+  .plane-tip { display: none; }
+}
+/* 内置实验清单已下线：留一条保险，防止旧 DOM / 旧样式回潮时又冒出来 */
+.lab-list { display: none; }

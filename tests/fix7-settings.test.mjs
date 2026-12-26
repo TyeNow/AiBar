@@ -279,11 +279,25 @@ test('fix7-导航：「课堂」默认展开（否则课件退回"要点两下�
 
 test('fix7-课前：拒绝后继续弹的开关只在打开时放行，默认行为一字未改', () => {
   const src = read('src/main/lesson-consent.ts');
-  // 课前分支与旧链都必须有「开关没开就照旧拦」的判定
-  const guards = [...src.matchAll(/lesson-declined' && input\.askAgainAfterDecline !== true/g)];
-  assert.equal(guards.length, 2, '课前分支与课中链都要加这道判定，实际 ' + guards.length);
+  /**
+   * Vbeta-fix12：修复了 fix7 的逻辑颠倒。
+   * 旧实现 `lesson-declined && askAgain!==true` + `declineOverride` 会让开关一开、
+   * 同一节课反复弹窗（与设计文档「同一节课反复弹」的禁令正好相反）。
+   * 新契约：
+   *  ① 课中/课前各有一处「lesson-declined 无条件拦截本节」（本节拒绝即静默）；
+   *  ② askAgain 只作用在 asked-today 这道闸（放行下一节的同科目）。
+   */
+  const declinedGuards = [...src.matchAll(/if \(input\.lessonSkip === 'lesson-declined'\) \{/g)];
+  assert.equal(declinedGuards.length, 2, '课前分支与课中链都要无条件拦本节已拒绝，实际 ' + declinedGuards.length);
+  const askedGuards = [
+    ...src.matchAll(/isAskedToday\(input\.memory, input\.date, subject\) && input\.askAgainAfterDecline !== true/g),
+  ];
+  assert.equal(askedGuards.length, 2, '两处都要用 askAgain 只放开 asked-today，实际 ' + askedGuards.length);
   // 默认值语义：不传 → undefined → !== true → 照旧拦
   assert.match(src, /askAgainAfterDecline\?: boolean;/);
+  // 不允许 reintroduce 旧的颠倒写法（会让同一节课反复弹）
+  assert.doesNotMatch(src, /lesson-declined' && input\.askAgainAfterDecline !== true/);
+  assert.doesNotMatch(src, /declineOverride/);
 });
 
 test('fix7-课前：清除记忆清四类，且不动正在等答复的那一轮', () => {

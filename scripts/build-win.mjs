@@ -107,30 +107,59 @@ const signTargets = [
   ...(setupExe ? [path.join(outDir, setupExe)] : []),
 ];
 
+/**
+ * Vbeta-fix1：时间戳服务是**外部依赖**，不能让它决定这次能不能交付 EXE。
+ * 线上实测 http://timestamp.digicert.com 返回 404；sectigo / mesign / globalsign 可达。
+ * 策略：首选可达的时间戳；一旦失败就整批降级为「无时间戳签名」——
+ * Authenticode 签名本身依然有效、验签照样通过，只是没有 RFC3161 计数器签名，
+ * 不影响老师双击安装，也不影响「未知发布者」的解决（那靠随包证书）。
+ * 可用 AIBAR_TS_URL 覆盖；设为空字符串可强制不带时间戳。
+ */
+const TS_URL = process.env.AIBAR_TS_URL ?? 'http://timestamp.sectigo.com';
+let tsUrl = TS_URL;
+
+const signOne = (target, ts) => {
+  const signed = `${target}.signed`;
+  try { fs.unlinkSync(signed); } catch { /* 清掉上次失败残留，避免覆盖时报文件已存在 */ }
+  const args = [
+    'sign', '-certs', crt, '-key', key, '-h', 'sha256',
+    '-n', 'AiBAR', '-i', 'https://aibar.local',
+    ...(ts ? ['-ts', ts] : []),
+    '-in', target, '-out', signed,
+  ];
+  const r = spawnSync('osslsigncode', args, { cwd: ROOT, encoding: 'utf-8' });
+  if (r.status !== 0) {
+    console.warn(
+      `[build-win] 签名未成功${ts ? `（时间戳 ${ts}）` : ''}：` +
+      `${String(r.stderr ?? r.stdout ?? '').trim().slice(0, 300)}`,
+    );
+    return false;
+  }
+  fs.renameSync(signed, target);
+  return true;
+};
+
 console.log('[build-win] ④ osslsigncode 签名');
 for (const target of signTargets) {
   if (!fs.existsSync(target)) {
     console.warn(`[build-win] 跳过（不存在）：${path.relative(ROOT, target)}`);
     continue;
   }
-  const signed = `${target}.signed`;
-  sh('osslsigncode', [
-    'sign',
-    '-certs', crt,
-    '-key', key,
-    '-h', 'sha256',
-    '-n', 'AiBAR',
-    '-i', 'https://aibar.local',
-    '-ts', 'http://timestamp.digicert.com',
-    '-in', target,
-    '-out', signed,
-  ]);
-  fs.renameSync(signed, target);
+  let ok = signOne(target, tsUrl);
+  if (!ok && tsUrl) {
+    console.warn('[build-win] 时间戳服务不可用 → 降级为无时间戳签名（Authenticode 仍有效，验签照常做）');
+    tsUrl = '';
+    ok = signOne(target, '');
+  }
+  if (!ok) {
+    console.error(`[build-win] ④ 签名失败：${path.relative(ROOT, target)}`);
+    process.exit(1);
+  }
   // 立即验签：签了但验不过等于没签（fix3 的教训）
   const v = spawnSync('osslsigncode', ['verify', '-CAfile', crt, target], { encoding: 'utf-8' });
-  const ok = /Succeeded/i.test(`${v.stdout}${v.stderr}`);
-  console.log(`[build-win] ${ok ? '✓' : '✗'} ${path.relative(ROOT, target)}`);
-  if (!ok) {
+  const good = /Succeeded/i.test(`${v.stdout}${v.stderr}`);
+  console.log(`[build-win] ${good ? '✓' : '✗'} ${path.relative(ROOT, target)}`);
+  if (!good) {
     console.error(v.stdout ?? '', v.stderr ?? '');
     process.exit(1);
   }

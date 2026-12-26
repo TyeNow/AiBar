@@ -42,7 +42,7 @@ import {
   type LessonConsentRequest,
   type LabSession,
 } from '../shared/types';
-import { LINE_LENGTH, LINE_HIT_THICK, computeLineWindowRect, computeRestoreBallRect, isEdge, LINE_INSET } from '../shared/ball-geometry';
+import { LINE_LENGTH, LINE_HIT_THICK, computeLineWindowRect, computeRestoreBallRect, clampToWorkArea, isEdge, LINE_INSET } from '../shared/ball-geometry';
 import type { StoreService } from './store';
 
 const PRELOAD_PATH = path.join(__dirname, '../preload/preload.js');
@@ -1148,7 +1148,7 @@ export class WindowManager {
    *   沿边方向与细线对齐。这符合用户直觉：拖走再拖回来，期待是「回到这一侧」。
    * - **完整可见**：球必须整颗落在工作区内，不能有一半在屏幕外。
    */
-  undockBall(placement: BallPlacement): void {
+  undockBall(placement: BallPlacement, restoreAt?: BallPlacement): void {
     const ball = this.ball;
     if (!ball || ball.isDestroyed()) return;
     const edge = this.dockedEdge;
@@ -1159,7 +1159,16 @@ export class WindowManager {
       : undefined;
     const display = d ?? screen.getDisplayNearestPoint({ x: placement.x, y: placement.y });
     this.dockedDisplayId = null;
-    const pos = computeRestoreBallRect(edge, { x: placement.x, y: placement.y }, this.ballSize, display.workArea);
+    /**
+     * Vbeta-fix13：收边拖回的「按下即脱离」会传 restoreAt（触点对应的球位，渲染层已算好）。
+     * 此时**直接按它落位**，不再走 computeRestoreBallRect 的「细线左上角 + LINE_LENGTH/2」
+     * 反推——那条换算只适合「细线单击恢复」（placement 是细线窗口位置），用于拖动会让球
+     * 先跳到沿边偏移 60 的位置、再被渲染层第二次 writeBallPos 拽回，一体机上肉眼可见抖一下。
+     * 有 restoreAt 时只做工作区夹取保证整颗可见；无 restoreAt 时保持原细线恢复语义一字未改。
+     */
+    const pos = restoreAt
+      ? clampToWorkArea(restoreAt, this.ballSize, display.workArea)
+      : computeRestoreBallRect(edge, { x: placement.x, y: placement.y }, this.ballSize, display.workArea);
     this.ballDockSide = this.resolveDockSide(pos.x, pos.y);
     // V1.9.1：解除贴边的落点是「球」；几何已变，先回穿透，等渲染层下一次命中判定
     this.resetBallClickThrough('undock');

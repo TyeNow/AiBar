@@ -179,8 +179,11 @@ test('没有倒计时文案 / 进度条：页面里不出现任何「还要等 N
     assert.equal(h.html.includes('秒…'), false);
     // 整份渲染文本里不该出现「N 秒」这种等待措辞
     assert.equal(/\d+\s*秒/.test(h.text), false, `不该出现倒计时文案，实际文本：${h.text}`);
-    // 范围提示仍在（一句话说清只管这一节课），且不是倒计时
-    assert.equal(h.textOf('.lc-hint'), '只对这节课生效，下节课会再问您一次');
+    // 范围提示仍在（Vbeta-fix12 文案：说清只管这节课 + 随时可撤销 + 下节课重新征求），不是倒计时
+    const hint = h.textOf('.lc-hint');
+    assert.ok(hint.includes('这节课'), '范围提示要说明只管这节课');
+    assert.ok(hint.includes('取消') && hint.includes('撤销'), '范围提示要说明随时可撤销');
+    assert.ok(hint.includes('下节课'), '范围提示要说明下节课重新征求');
   } finally {
     h.cleanup();
   }

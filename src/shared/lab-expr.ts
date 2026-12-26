@@ -218,7 +218,13 @@ class Parser {
 
   private nodes = 0;
 
-  constructor(private readonly toks: Tok[]) {}
+  /**
+   * 声明过的参数 key 集合。Vbeta-fix11：局部声明的参数必须遮蔽同名的**内置常量**
+   * （pi e mu0 eps0 c G k h…），这是标准作用域语义——模型把「弹簧劲度」「电子电荷」
+   * 命名为 k / e 时，不应被 Coulomb / Euler 常量悄悄覆盖，否则物理静默错乱、仿真发散。
+   * 不在此集合里的常量名仍按常量处理（未声明的 mu0 仍算真空磁导率）。
+   */
+  constructor(private readonly toks: Tok[], private readonly paramKeys?: ReadonlySet<string>) {}
 
   parse(): Node {
     const n = this.expr(0);
@@ -348,7 +354,10 @@ class Parser {
         return this.node({ k: 'call', name, args }, depth);
       }
       if (!IDENT_RE.test(name)) throw new Error(`变量名不合法「${name}」`);
-      if (name in CONSTS) return this.node({ k: 'num', v: CONSTS[name]! }, depth);
+      // Vbeta-fix11：声明的参数遮蔽同名内置常量（见 Parser.paramKeys 说明）
+      if (name in CONSTS && !(this.paramKeys && this.paramKeys.has(name))) {
+        return this.node({ k: 'num', v: CONSTS[name]! }, depth);
+      }
       return this.node({ k: 'var', name }, depth);
     }
     if (t.t === 'op' && t.v === '(') {
@@ -469,8 +478,13 @@ const condCache = new Map<string, ExprCompileResult>();
  * 默认 `'arith'` 只接受纯算术，`s>6.6` 这种写法出现在坐标/导数里会直接报错——
  * 因为 Three.js 拿到 1 当坐标只会把物体摆到莫名其妙的位置，早拒比晚错好。
  */
-export function compileExpr(src: string, mode: 'arith' | 'cond' = 'arith'): ExprCompileResult {
-  const key = src;
+export function compileExpr(
+  src: string,
+  mode: 'arith' | 'cond' = 'arith',
+  paramKeys?: readonly string[],
+): ExprCompileResult {
+  // Vbeta-fix11：缓存键必须含参数集合，否则「声明了 k 参数的场景」会复用「k 当常量」的旧缓存
+  const key = paramKeys && paramKeys.length ? `${src} ${[...paramKeys].sort().join(',')}` : src;
   const store = mode === 'cond' ? condCache : cache;
   const hit = store.get(key);
   if (hit) return hit;
@@ -481,7 +495,8 @@ export function compileExpr(src: string, mode: 'arith' | 'cond' = 'arith'): Expr
     const toks = tokenize(src);
     if (toks.length === 0) throw new Error('表达式为空');
     if (toks.length > MAX_NODES * 2) throw new Error('表达式过于复杂');
-    const parser = new Parser(toks);
+    const pk = paramKeys ? new Set(paramKeys) : undefined;
+    const parser = new Parser(toks, pk);
     const ast = mode === 'cond' ? parser.parseCondition() : parser.parse();
     const vars = new Set<string>();
     collectVars(ast, vars);
@@ -514,7 +529,7 @@ export function evalExpr(src: string, env: Readonly<Record<string, number>>, mod
 }
 
 /** 表达式引用的变量名（用于校验 AI 有没有用未声明的名字） */
-export function exprVars(src: string): readonly string[] {
-  const r = compileExpr(src);
+export function exprVars(src: string, paramKeys?: readonly string[]): readonly string[] {
+  const r = compileExpr(src, 'arith', paramKeys);
   return r.ok ? [...r.expr.vars] : [];
 }

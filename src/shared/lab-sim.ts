@@ -37,8 +37,11 @@ const cache = new WeakMap<LabSceneSpec, CompiledScene>();
 function compileScene(spec: LabSceneSpec): CompiledScene {
   const hit = cache.get(spec);
   if (hit) return hit;
+  // Vbeta-fix11：声明过的参数 key 必须遮蔽同名内置常量（k=弹簧劲度 / e=电子电荷 等），
+  // 否则运行时读数会静默用 Coulomb/Euler 常量值，仿真发散。未声明的常量名仍当常量处理。
+  const paramKeys = spec.params.map((p) => p.key);
   const mk = (src: string, mode: 'arith' | 'cond' = 'arith'): ((env: Record<string, number>) => number) => {
-    const c = compileExpr(src, mode);
+    const c = compileExpr(src, mode, paramKeys);
     if (!c.ok) return () => Number.NaN;
     return (env) => {
       try {

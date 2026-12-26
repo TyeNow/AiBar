@@ -1,7 +1,7 @@
 {
   "name": "aibar",
-  "version": "1.0.0-alpha",
-  "displayVersion": "Vbeta",
+  "version": "1.0.0-beta.14",
+  "displayVersion": "Vbeta-fix14",
   "private": true,
   "description": "AiBAR — Windows 桌面 AI 悬浮助手：球态 / 迷你条 / 完整实况窗三态，选中即提问、截图即提问",
   "author": "NOW",

@@ -61,6 +61,16 @@ export function ToastWindow(): JSX.Element {
 
   const addToast = (p: ToastPayload): void => {
     const payload: ToastPayload = { ...p, id: p.id || uid() };
+    /**
+     * Vbeta-fix4：同 id 覆盖前必须先撤掉旧条的定时器。
+     * 否则「带倒计时的条」被换成「常驻条」后，旧定时器到点仍会 dismiss 同一个 id，
+     * 把新的常驻条（生成中 / 已取消）悄悄删掉 —— 表现就是「窗口都消失了」。
+     */
+    const old = timers.current.get(payload.id);
+    if (old) {
+      clearTimeout(old);
+      timers.current.delete(payload.id);
+    }
     setToasts((prev) => {
       // 同 id 去重（同一事件重复广播不会叠出两条）
       const filtered = prev.filter((t) => t.id !== payload.id);

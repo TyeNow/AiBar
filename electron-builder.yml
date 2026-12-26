@@ -7,7 +7,7 @@ directories:
   # electron-builder 会先清空上一轮的 win-unpacked；安全删除守卫可能拒绝该操作，
   # 因此为本次版本使用全新的输出目录。
   # Valpha-fix15-cloud（含 B 路云端网关集成）：另起全新目录，避免清空上一版 win-unpacked。
-  output: release-Vbeta
+  output: release-Vbeta-fix14
   buildResources: build
 
 # fix19：本机是 Linux 沙箱，node_modules/electron/dist 是 linux 版，不能直接打 Windows 包。
@@ -68,7 +68,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: ${productName}-Setup-Vbeta.${ext}
+  artifactName: ${productName}-Setup-Vbeta-fix14.${ext}
   # Linux 交叉打包：rcedit / signtool 需要 wine，沙箱里没有会直接 fail。
   # 关掉 exe 资源编辑与内置签名，签名改由打包后用 osslsigncode 显式完成（可校验）。
   signAndEditExecutable: false

@@ -25,10 +25,16 @@ const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/
 
 test('当前版本号：显示版本 / 输出目录 / 产物名三者一致', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.displayVersion, 'Vbeta');
+  // Vbeta-fix1 起展示版本形态固定为 Vbeta-fixN（用户明确要求不再出现 V1.0.0-Alpha）。
+  // 写成正则而不是字面量：后续 fix2 / fix3 递增时不必再回来改测试。
+  assert.match(pkg.displayVersion, /^Vbeta-fix\d+$/, '不能回到 V1.0.0-Alpha');
   const yml = read('electron-builder.yml');
-  assert.match(yml, /^\s*output:\s*release-Vbeta\s*$/m);
-  assert.match(yml, /artifactName:\s*\$\{productName\}-Setup-Vbeta\.\$\{ext\}/);
+  const mOut = /^\s*output:\s*release-(Vbeta-fix\d+)\s*$/m.exec(yml);
+  const mArt = /artifactName:\s*\$\{productName\}-Setup-(Vbeta-fix\d+)\.\$\{ext\}/.exec(yml);
+  assert.ok(mOut, '输出目录名要带版本号');
+  assert.ok(mArt, '安装包名要带版本号');
+  assert.equal(mOut[1], pkg.displayVersion, '输出目录与展示版本要一致');
+  assert.equal(mArt[1], pkg.displayVersion, '安装包名与展示版本要一致');
 });
 
 test('CLOUD_USAGE 走完整三层契约：常量 → 白名单 → preload → ipc → 主进程', () => {

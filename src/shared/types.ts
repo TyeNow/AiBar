@@ -1823,7 +1823,10 @@ export type WindowCommand =
   | { cmd: 'toggle-pin'; id: string }
   | { cmd: 'quick-ask'; action: QuickAction; text: string; quote: QuoteRef }
   | { cmd: 'dock-ball'; edge: Edge; placement: BallPlacement }
-  | { cmd: 'undock-ball'; placement: BallPlacement }
+  /** restoreAt：Vbeta-fix13「按下即脱离」专用——直接给出球应落到的屏幕位置（左上角），
+   *  主进程不再按「细线左上角 + LINE_LENGTH/2」反推，消除收边拖回的双写跳变。
+   *  不传时保持旧语义（细线单击恢复：placement 是细线窗口位置）。 */
+  | { cmd: 'undock-ball'; placement: BallPlacement; restoreAt?: BallPlacement }
   | { cmd: 'move-ball'; x: number; y: number }
   | { cmd: 'ball-moved'; placement: BallPlacement }
   | { cmd: 'ball-hover'; hovered: boolean }
@@ -1857,6 +1860,14 @@ export type WindowCommand =
    * 与 request-diagram 走同一个 handler：显式入口和菜单是同一件事，不许出现两套行为。
    */
   | { cmd: 'open-lab' }
+  /**
+   * Vbeta-fix4：**只打开内置实验台，不触发按题生成**。
+   *
+   * 老师点球后按题生成失败 / 主动取消时，屏幕上必须留一个能立即验证、
+   * 能拖参数、能看动画的落点；但再走一次生成只会再失败一次。这个命令
+   * 给「生成未成功」小窗上的按钮用，也让老师随时能不依赖网络/Key 验收 UI。
+   */
+  | { cmd: 'open-lab-local' }
   /**
    * Valpha-fix11：**点球**（语义命令，只表达「老师点了球」这个意图）。
    *

@@ -25,7 +25,13 @@ import './LessonConsent.css';
 /** 组件 props：payload 为 null 时不渲染任何内容 */
 export interface LessonConsentProps {
   /** 触发时由主进程通过 window.aibar 事件传入 */
-  payload: { subject: SubjectKey | string; subjectLabel: string; lessonIndex: number } | null;
+  payload: {
+    /** 本轮提问唯一 id（主进程生成，答复时原样带回；也用于区分「同节课的两次提问」 */
+    requestId: string;
+    subject: SubjectKey | string;
+    subjectLabel: string;
+    lessonIndex: number;
+  } | null;
   /** 用户选择结果回传（主进程据此决定本节课是否激活主动模式） */
   onDecide: (accepted: boolean) => void;
 }
@@ -39,8 +45,13 @@ type ConsentCategory = 'science' | 'humanities';
 /** 理科四科：截屏识别题目 → 生成图解 / 动态演示 */
 const SCIENCE_SUBJECTS: readonly string[] = ['math', 'physics', 'chemistry', 'biology'];
 
-/** 底部那句「范围」提示：一句话说清这只管一节课（不占额外高度，装在 footer 同一行） */
-const SCOPE_HINT = '只对这节课生效，下节课会再问您一次';
+/**
+ * 底部那句「范围」提示：一句话说清这只管一节课（不占额外高度，装在 footer 同一行）
+ *
+ * Vbeta-fix12：措辞更明确——「仅这节课有效、随时可撤销、下节课重新征求」，
+ * 让老师感到主动权始终在自己手里，而不是被软件默认接管。
+ */
+const SCOPE_HINT = '仅这节课有效 · 随时可点「取消」撤销 · 下节课重新征求';
 
 /** 文案结构：三个必答项（发生什么 / 不会发生什么 / 怎么关） */
 interface ConsentCopy {
@@ -60,32 +71,38 @@ interface ConsentCopy {
  * 理科文案：会截屏识别黑板/屏幕上的题目并画图。
  * 必答项对照——发生什么：识题 + 生成图解/演示；不会发生什么：不录屏、不上传整段录像、不认不出也截；
  * 怎么关：「取消」或设置里长期关。
+ *
+ * Vbeta-fix12 文案升级：把「边界」和「主动权」讲清楚，让老师放心——
+ * 数据只在识别到题目的那一刻短暂使用、不当场留存、随时可撤销。
  */
 const SCIENCE_COPY: ConsentCopy = {
   title: '本节课，AiBAR 会看屏幕上的题目',
-  lead: '为了当场把题目画成图解和动画。请先看清它做什么、不做什么。',
+  lead: '只在识别到题目的那一刻工作，把题目当场画成图解和动画。用前请花几秒看清它做什么、不做什么，选择权在您。',
   doList: [
     '识别黑板或投影上的题目，当场画出图解和动态演示',
     '只在画面上出现题目时，截取那一小块',
   ],
   dontList: ['不会录屏，不会上传整段屏幕录像', '没有题目就不截，认不出的画面不截'],
-  exit: '怎么关：点「取消」，或到 设置 → 主动模式 里长期关掉',
+  exit: '怎么关：点「取消」即可，或到 设置 → 主动模式 里长期关闭',
 };
 
 /**
  * 文科文案：会读取当前打开的 PPT 并改写文字/排版。
  * 必答项对照——发生什么：读这份 PPT、改写重点页；不会发生什么：只本课生效、不带出本课；
  * 怎么关：「取消」或设置里随时关。
+ *
+ * Vbeta-fix12 文案升级：明确「只读当前这份课件、只改重点页、改动当场告知、
+ * 下课后即停止」，消除老师对课件被改动或外传的顾虑。
  */
 const HUMANITIES_COPY: ConsentCopy = {
   title: '本节课，AiBAR 会读您打开的 PPT',
-  lead: '为了把课件里的文字和排版改得更清楚。请先看清它做什么、不做什么。',
+  lead: '只读取您当前打开的这份课件，把重点页的文字和排版改得更清楚。是否启用由您决定，随时可撤销。',
   doList: [
     '读取这份 PPT 的文字，改写重点页的字句和排版',
     '改了哪几页，会当场告诉您',
   ],
   dontList: ['只在这一节课内生效，下课后自动停止', '不会把课件发到别处，也不会带到别的课上'],
-  exit: '怎么关：点「取消」，或到 设置 → 主动模式 里随时关掉',
+  exit: '怎么关：点「取消」即可，或到 设置 → 主动模式 里随时关闭',
 };
 
 /**
@@ -127,10 +144,15 @@ export function LessonConsent(props: LessonConsentProps): JSX.Element {
    * 稳定的 payload 指纹。
    * 为什么不用 payload 对象本身做依赖：宿主每次重渲染都可能传新对象引用，
    * 若以引用为依赖，防连击标记会在无关渲染时被清掉（老师点第二下会又发一次）。
-   * 指纹只由「学科 + 节次」构成 → 同一次触发重渲染不会重置；换一节课才重置。
+   *
+   * Vbeta-fix9：指纹必须带上 `requestId`。旧实现只由「学科 + 节次」构成，于是「同一节课被
+   * 重新弹出」（换了一轮提问、requestId 不同）时指纹不变 → `decidedRef` 防连击锁不复位 →
+   * 取消按钮变死键，点了没反应，窗口每 30s 重弹一次（见 ipc.ts 课前弹窗修复说明）。
+   * 带上 requestId 后：同一轮提问（同 requestId）连击只发一次；新一轮提问（新 requestId）
+   * 自动复位，老师可以再次作答。这正是「点取消能关掉窗口」的关键。
    */
   const payloadKey: string = payload
-    ? `${typeof payload.subject === 'string' ? payload.subject : '?'}#${String(payload.lessonIndex)}`
+    ? `${typeof payload.subject === 'string' ? payload.subject : '?'}#${String(payload.lessonIndex)}#${typeof payload.requestId === 'string' ? payload.requestId : ''}`
     : '';
 
   // 换了一轮提问 → 允许再答一次。这里**没有**任何定时器：不倒计时、不自动关闭。

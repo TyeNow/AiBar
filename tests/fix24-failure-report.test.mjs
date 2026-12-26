@@ -143,11 +143,11 @@ test('main.ts：主进程崩溃上报只发枚举码，堆栈只留本地', () =
   assert.ok(s.indexOf('installGlobalErrorGuard()') < s.indexOf('const aiService = new AiService'));
 });
 
-test('设置页把新增的失败/崩溃上报说清楚，版本号统一 Vbeta', () => {
+test('设置页把新增的失败/崩溃上报说清楚，版本号统一 Vbeta-fixN', () => {
   const g = read('src/renderer/components/settings/GeneralGroup.tsx');
   assert.match(g, /崩溃、实验生成失败的「原因分类」/);
   assert.match(g, /错误原文、堆栈/);
-  assert.equal(JSON.parse(read('package.json')).displayVersion, 'Vbeta');
-  assert.match(read('electron-builder.yml'), /Vbeta/);
-  assert.match(read('tests/fix19-usage.test.mjs'), /'Vbeta'/);
+  assert.match(JSON.parse(read('package.json')).displayVersion, /^Vbeta-fix\d+$/);
+  assert.match(read('electron-builder.yml'), /Vbeta-fix\d+/);
+  assert.match(read('tests/fix19-usage.test.mjs'), /Vbeta-fix/);
 });
