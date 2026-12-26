@@ -157,6 +157,22 @@ export function BallGroup({ s, set }: GroupProps): JSX.Element {
       <SliderField label="不透明度" value={s.ballOpacity} min={0.3} max={1} step={0.05} onChange={(v) => void set({ ballOpacity: v })} />
       <Toggle label="呼吸动画" desc="驻留时球体轻微缩放呼吸" checked={s.ballBreathe} onChange={(v) => void set({ ballBreathe: v })} />
 
+      {/* fix20 / F + E：排查开关与选通遥测，默认都关，不打扰课堂 */}
+      <div className="set-divider" />
+      <div className="classisland-section">排查与反馈</div>
+      <Toggle
+        label="显示点球判据"
+        desc="开启后球窗右上角出现一条小诊断带：放映 / 上课 / 探测三个灯，以及这次点球会去实况窗还是生成题解。判据来自点球那一刻同一套判定，平时建议关着。"
+        checked={s.ballDiagStrip === true}
+        onChange={(v) => void set({ ballDiagStrip: v })}
+      />
+      <Toggle
+        label="允许上报诊断摘要"
+        desc="只发送结构化计数指标（生成耗时、失败次数等），用来看真机故障分布。任何 API Key、密码、题目原文都不会上传；默认关闭。"
+        checked={s.telemetryOptIn === true}
+        onChange={(v) => void set({ telemetryOptIn: v })}
+      />
+
       <div className="set-divider" />
 
       {/* ——— N06：隐藏球的两种条件（各自独立，页面上分开写清） ——— */}

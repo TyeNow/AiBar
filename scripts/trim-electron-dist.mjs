@@ -10,9 +10,11 @@
  * 所以改成「复制时就只带需要的语言」：一个文件都不删，天然绕开守卫，
  * 而且在任何机器上都能复现（不依赖 WorkBuddy 的内部开关）。
  *
- * R15 追加：额外剔除 2 个「确定性用不到」的文件（见 DROP_EXTRA）。
+ * Vbeta / #70：GPU / 媒体 DLL 一律不再剔除（理由见 DROP_EXTRA 上方说明）；
+ * 只删非中英语言包与一个构建垃圾文件。
  *
- * 产物：build/electron-dist-min/（约 300MB，比原目录少 48MB 语言包 + 26MB 未用 DLL）
+ * 产物：build/electron-dist-min/（比原目录少约 48MB 语言包）。
+ * 该产物目前**不参与正式打包**，见下方 DROP_EXTRA 注释，别把它配成 electronDist。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,54 +29,28 @@ const KEEP_LOCALES = new Set(['zh-CN.pak', 'en-US.pak']);
 /**
  * 除了「非中英语言包」之外，额外不复制的内容。
  * 每条都必须写清「为什么这个应用一定用不到」，否则不要加进来。
+ *
+ * Vbeta / #70 纠错：这里原来还列了 6 个 GPU / 媒体 DLL，理由是
+ * 「src 内 0 处 webgl/webgpu 引用，全部渲染走 2D Canvas」。这个论断**早已过时且是错的**：
+ * 实验台 src/renderer/components/LabWindow.tsx 是 `import * as THREE from 'three'` +
+ * `new THREE.WebGLRenderer({ canvas, ... })`，3D 实验全靠 WebGL。一体机 GPU 环境千奇百怪，
+ * 没有硬件加速时 WebGL 要靠 ANGLE + SwiftShader 软件兜底，下面这几件缺一不可：
+ *   d3dcompiler_47.dll            —— ANGLE D3D11 后端运行时编译 HLSL
+ *   vk_swiftshader.dll / _icd.json / vulkan-1.dll —— ANGLE Vulkan 软件后端
+ * dxcompiler.dll / dxil.dll 理论上只服务 WebGPU（D3D12/DXC），但既然无法在 Windows
+ * 一体机上逐一实测各种驱动组合，也不为省几 MB 冒「实验台白屏」的风险，一律保留。
+ * ffmpeg.dll 同理：语音识别走 getUserMedia → AudioContext → 手写 WAV，但教学一体机上
+ * 仍可能播放媒体，删掉无法在 Linux 沙箱里验证。
+ *
+ * 另外：electron-builder.yml 的 electronDist 指向的是**完整分发**
+ * build/electron-win32-x64，本脚本产物 build/electron-dist-min 目前并不参与正式打包；
+ * 保留脚本只为历史兼容。千万不要把它配回 electronDist（fix19 曾因此回退过）。
  */
 const DROP_EXTRA = new Map([
   [
     'debug.log',
     '构建机遗留的日志（1.3KB，内容是一次 Electron 启动的调试输出）。' +
       '它是 node_modules/electron/dist 里被污染出来的垃圾文件，不是分发内容。',
-  ],
-  [
-    'dxcompiler.dll',
-    'DX12 着色器编译器（DXC），Electron 里唯一的消费者是 WebGPU（Dawn 的 D3D12 后端）' +
-      '——它把 WGSL 编译成 DXIL。本项目全部渲染走 HTML/CSS + 2D Canvas' +
-      '（src/renderer/utils/share-card.ts 只用 getContext("2d")），src 内 0 处 webgpu/webgl 引用，' +
-      '也没有任何 app.commandLine GPU 开关。未被请求时 Dawn 不会初始化，因此这个 DLL 从不被加载。' +
-      '即使将来真的请求 WebGPU，缺失它也只是 WebGPU 不可用（Dawn 初始化失败），不影响窗口渲染。',
-  ],
-  [
-    'dxil.dll',
-    'DXC 的签名/校验配套 DLL，与 dxcompiler.dll 同生共死（同上，只有 WebGPU 路径会加载）。',
-  ],
-  /**
-   * Valpha-fix2（N17）：再剔三组 GPU 后端文件。
-   *
-   * 与其他条目一样，每条都要能回答「这个应用为什么一定用不到」。
-   * 三条的共同前提：本项目的渲染全部走 HTML/CSS + 2D Canvas（`share-card.ts` 只用 getContext('2d')），
-   * src 内 0 处 webgl/webgpu/vulkan 引用，也没有任何 app.commandLine GPU 开关。
-   * 三条都只服务「GPU 加速路径」，且都有系统级兜底或根本不涉及合成。
-   *
-   * 风险与对策已写进 docs/DECISIONS-Valpha-fix2.md 的 D06；
-   * 打包后必须做一次冷启动冒烟 + GPU 信息核对（webgl 是否仍可用）。
-   */
-  [
-    'vk_swiftshader.dll',
-    'Vulkan 软件光栅化器（SwiftShader）。只有在「请求 WebGL/WebGPU 且没有可用 GPU」时才会被加载；' +
-      '本项目不请求 WebGL，合成走 Skia 软件路径而非 SwiftShader。删掉后即使 GPU 全坏，窗口与 2D Canvas 仍正常。',
-  ],
-  [
-    'vk_swiftshader_icd.json',
-    '上面那个 DLL 的 Vulkan ICD 注册描述文件，DLL 不在了它就没有意义。',
-  ],
-  [
-    'd3dcompiler_47.dll',
-    'ANGLE 的 D3D11 后端用来在运行时编译 HLSL 着色器。只有 WebGL 会走到这条路；' +
-      '而且 Windows 10/11 的 System32 通常自带同名文件，即使将来要用也大概率能兜底。',
-  ],
-  [
-    'vulkan-1.dll',
-    'Vulkan 加载器。Electron 只有在显式启用 Vulkan 后端时才需要它（我们没有开启）；' +
-      '系统装了显卡驱动时 System32 里也有同名文件。',
   ],
 ]);
 

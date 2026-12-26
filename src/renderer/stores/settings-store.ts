@@ -144,7 +144,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           title: '课堂只读模式',
           message: '已开启课堂只读，设置改动被拦截（仅可关闭本模式）',
         });
-        return;
+        /**
+         * fix22：**必须抛错**，不能静默 return。
+         *
+         * 旧实现只弹一个 warn 就 `return`（Promise 正常 resolve），
+         * 于是调用方（设置窗的 applyDraft）以为保存成功：
+         * 弹绿色「设置已保存 · 本次提交 N 项改动」，把草稿重置回 committed，
+         * 老师的改动**静默消失**——重启后全没了。
+         * 「谎报成功」比「直接报错」更坏：老师根本不会再去改一遍。
+         *
+         * 现在抛出可识别错误，调用方走失败分支：保留草稿 + 明确提示「改动未保存」。
+         */
+        throw new Error('课堂只读模式已拦截：本次设置改动未保存（仅可关闭课堂只读模式）');
       }
     }
     const next = await window.aibar.settings.set(patch);

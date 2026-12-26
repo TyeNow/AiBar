@@ -1,0 +1,88 @@
+# AiBAR Cloud · 私有化部署（内网 / 校本 / 区教育局）
+#
+# 一条命令起一整套：应用 + MySQL + 数据卷。
+#   docker compose up -d
+#
+# 为什么给 MySQL 单独一个容器：
+#   这套代码用的就是 MySQL 方言（ON DUPLICATE KEY / information_schema / NOW()），
+#   与其维护一套 SQLite 适配层（长期负债），不如把数据库一起装进来 —— **代码零改动**。
+#
+# 数据全部落在本机 data 目录：备份 = 拷这个目录 + mysqldump。
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: aibar-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-aibar_cloud}
+      MYSQL_USER: ${DB_USER:-aibar_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?必须设置 DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?必须设置 DB_ROOT_PASSWORD}
+      # 中文排序规则：场景标题、资料标题按拼音排
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    volumes:
+      - aibar-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    # 内网部署：数据库不对外暴露端口，只在 compose 网络内可达
+    expose:
+      - "3306"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aibar-cloud
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # —— 服务 ——
+      HOST: 0.0.0.0
+      PORT: "3001"
+      # 对外基础 URL：桌面上填的「网关地址」就是这个
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:3001}
+      # —— 数据库 ——
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER:-aibar_app}
+      DB_PASSWORD: ${DB_PASSWORD:?必须设置 DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-aibar_cloud}
+      # —— 会话 ——
+      JWT_SECRET: ${JWT_SECRET:?必须设置 JWT_SECRET}
+      JWT_EXPIRES_IN_SEC: ${JWT_EXPIRES_IN_SEC:-86400}
+      # —— 认证 ——
+      # 私有化默认用本地账号密码，不依赖 Halo（校内网通常没有 Halo）
+      HALO_AUTH_MODE: ${HALO_AUTH_MODE:-local}
+      HALO_BASE_URL: ${HALO_BASE_URL:-}
+      HALO_VERIFY_STRICT: ${HALO_VERIFY_STRICT:-false}
+      # —— 首个管理员账号（首次启动时自动创建）——
+      AIBAR_BOOTSTRAP_USERNAME: ${AIBAR_BOOTSTRAP_USERNAME:-admin}
+      AIBAR_BOOTSTRAP_PASSWORD: ${AIBAR_BOOTSTRAP_PASSWORD:?必须设置 AIBAR_BOOTSTRAP_PASSWORD}
+      AIBAR_BOOTSTRAP_DISPLAY_NAME: ${AIBAR_BOOTSTRAP_DISPLAY_NAME:-管理员}
+      # —— 网关 ——
+      GATEWAY_MASTER_KEY: ${GATEWAY_MASTER_KEY:?必须设置 GATEWAY_MASTER_KEY}
+      # —— 遥测 ——
+      # 私有化默认关闭诊断上报（数据不出校，更该关）
+      TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-false}
+      TZ: Asia/Shanghai
+    ports:
+      # 宿主机端口 → 容器 3001。反向代理（Nginx / openresty）指向这里。
+      - "${APP_PORT:-3001}:3001"
+    volumes:
+      # 更新安装包放在这里，供桌面端「下载更新」拉取
+      - ./public:/app/public:ro
+
+volumes:
+  aibar-db-data:
+    driver: local

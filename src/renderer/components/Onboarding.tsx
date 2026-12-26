@@ -147,7 +147,8 @@ export function Onboarding(): JSX.Element {
   const isLast = safeStep === steps.length - 1;
 
   function complete(): void {
-    void useSettingsStore.getState().set({ onboarded: true });
+    // fix22：课堂只读拦截会抛错，这里吞掉（引导流程不该因只读模式崩掉）
+    void useSettingsStore.getState().set({ onboarded: true }).catch(() => undefined);
     useUiStore.getState().closeOnboarding();
   }
   function close(): void {

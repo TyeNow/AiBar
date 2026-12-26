@@ -237,6 +237,26 @@ export function isEdge(value: unknown): value is DockEdge {
 export const DRAG_THRESHOLD_TOUCH_PX = 8;
 /** 鼠标的拖动阈值（DIP） */
 export const DRAG_THRESHOLD_MOUSE_PX = 4;
+/**
+ * Vbeta 一体机：大屏触控的拖动阈值（DIP）。
+ *
+ * 4K 一体机在 150%/200% 缩放下，指腹落点抖动按 DIP 算更大，
+ * 8 DIP 会让「想点一下」变成「拖了一下」——老师在课上点球却弹出拖动浮起态。
+ * 只在大屏 + 触摸时启用，鼠标和笔记本触摸屏仍用原阈值。
+ */
+export const DRAG_THRESHOLD_TOUCH_LARGE_PX = 12;
+/** 判定「大屏」的工作区宽度门槛（DIP）：1920 及以上视为一体机/交互大屏 */
+export const LARGE_SCREEN_MIN_WIDTH_DIP = 1920;
+
+/* —— Vbeta 一体机：掌触抑制 —— */
+/** 接触椭圆长边超过这个尺寸（DIP）即视为掌/指根误触，不再当成手指 */
+export const PALM_CONTACT_MIN_PX = 36;
+/** 接触阈值同时随球尺寸放大：球越大，正常手指的接触面积也允许更大 */
+export const PALM_CONTACT_RATIO = 0.42;
+/** 判定为掌触后，这段时间内连补发的 click 一并吃掉（ms） */
+export const PALM_SUPPRESS_MS = 700;
+/** rAF 超过这么久还没回调（低帧率 / 后台节流）就用定时器兜底写一次（ms） */
+export const FLUSH_FALLBACK_MS = 40;
 /** 松手提交后的写入锁（ms）：这段时间内渲染层任何「位置回写」一律丢弃，防止松手回弹 */
 export const WRITE_LOCK_MS = 300;
 /** 吸附延迟（ms）：松手后等这么久再吸，避免「松手瞬间跳一下」 */
@@ -275,14 +295,49 @@ export interface Delta {
  * 手指的落点本身有 8–10 DIP 的抖动（指腹接触面积 + 触摸屏报告精度），
  * 用 4 会让「想点一下」变成「拖了一下」。笔介于两者之间，按触摸处理。
  */
-export function dragThreshold(pointerType: string): number {
-  return pointerType === 'mouse' ? DRAG_THRESHOLD_MOUSE_PX : DRAG_THRESHOLD_TOUCH_PX;
+export function dragThreshold(pointerType: string, largeScreenTouch = false): number {
+  if (pointerType === 'mouse') return DRAG_THRESHOLD_MOUSE_PX;
+  return largeScreenTouch ? DRAG_THRESHOLD_TOUCH_LARGE_PX : DRAG_THRESHOLD_TOUCH_PX;
+}
+
+/**
+ * 当前这块屏 + 这类指针，要不要按「大屏触控」放宽阈值。
+ * 用工作区宽度（DIP）而不是物理分辨率：主进程 workArea 与渲染层 screenX 都是 DIP，
+ * 只有同一套单位才能避免 150%/200% 缩放下的误判。
+ */
+export function isLargeScreenTouch(workAreaWidthDip: number, pointerType: string): boolean {
+  return pointerType !== 'mouse' && Number.isFinite(workAreaWidthDip) &&
+    workAreaWidthDip >= LARGE_SCREEN_MIN_WIDTH_DIP;
+}
+
+/**
+ * 这次 pointerdown 是不是「掌 / 指根压到了球上」。
+ *
+ * 一体机大屏上老师讲课时手掌常贴到屏幕边缘，报出来的 touch 接触椭圆
+ * 比指尖大一个数量级；不拦会误触发点球（弹出实验台）或拖走悬浮球。
+ *
+ * 两个保险：
+ * - 只拦 `touch`。笔尖接触天然很小，鼠标 width/height 恒为 1；
+ * - 驱动常把「尺寸未知」报成 1×1，这种情况一律放行，绝不误杀正常点击。
+ */
+export function isPalmTouch(
+  pointerType: string,
+  width: number,
+  height: number,
+  ballSize: number,
+): boolean {
+  if (pointerType !== 'touch') return false;
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return false;
+  if (width <= 1 || height <= 1) return false; // 尺寸未知
+  const contact = Math.max(width, height);
+  const limit = Math.max(PALM_CONTACT_MIN_PX, (Number.isFinite(ballSize) ? ballSize : 0) * PALM_CONTACT_RATIO);
+  return contact >= limit;
 }
 
 /** 位移是否已越过拖动阈值（`distance` 是当前的欧氏距离，DIP） */
-export function shouldBeginDrag(distance: number, pointerType: string): boolean {
+export function shouldBeginDrag(distance: number, pointerType: string, threshold?: number): boolean {
   if (!Number.isFinite(distance)) return false;
-  return distance >= dragThreshold(pointerType);
+  return distance >= (threshold ?? dragThreshold(pointerType));
 }
 
 /**

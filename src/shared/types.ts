@@ -1014,6 +1014,28 @@ export interface Settings {
   dockAutoHide: boolean;
   ballAlwaysVisible: boolean;
   /**
+   * fix20 / F：点球判据诊断带。默认关闭 —— 它只在排查「为什么这次点球走实况窗」时打开，
+   * 平时绝不占屏、不打扰课堂。开启后球窗右上角显示三个判据灯与落点结论。
+   */
+  ballDiagStrip?: boolean;
+  /**
+   * fix23 / 匿名用户信息收集：默认关闭。开启后只上报结构化计数
+   * （版本 / 平台 / 学科 / 事件类型），服务端有白名单，任何题目原文、截图、
+   * Key、姓名、学校都进不来。关掉时一个字节都不发。
+   * 设置页的「匿名用户信息收集」开关就是这一项，不另设第二个字段（避免两处口径漂移）。
+   */
+  telemetryOptIn?: boolean;
+  /**
+   * fix23 / 同意上传题目样本：默认关闭。开启后才会把「结构合格」的场景
+   * 按题目指纹（不可逆哈希）贡献到社区；不存题目原文、不存截图、不记账号。
+   * 关掉或撤回后不再贡献。
+   */
+  shareQuestionSamples?: boolean;
+  /** fix23 / 解题时优先从社区获得：默认开。命中就不调模型（0 token、0 等待）。 */
+  communityFirst?: boolean;
+  /** fix23：与账号无关的本地匿名 ID，用于贡献/撤回社区样本 */
+  anonymousId?: string;
+  /**
    * fix4：实况窗是否显示在任务栏。
    *
    * 上一轮把「显示在任务栏」误做在悬浮球上，老师原话：「不是球显示在任务栏，
@@ -1066,6 +1088,22 @@ export interface Settings {
    * 老配置没有这个字段 → mergeSettings 补空对象 → 行为与升级前完全一致。
    */
   diagramApi: { baseUrl: string; apiKey: string; model: string };
+  /**
+   * 云端 AI 网关（Vbeta）：老师用**账号密码**登录（身份源可为 Halo），
+   * 模型 / Key / 学科策略一律由网页后台集中配置，桌面端只拿只读的 `config`。
+   * 终端不接触任何 Key，也不再提供模型下拉与 BYOK 输入框。
+   * 与本地直连上游二选一：本项开启且已登录时，点球「按题生成」优先走云端。
+   */
+  cloud: {
+    enabled: boolean;
+    baseUrl: string;
+    token: string;
+    loginName: string;
+    displayName: string;
+    tenantName?: string;
+    role: string;
+    config: CloudRuntimeConfig | null;
+  };
   /**
    * V1.8.4：最近一次「测试连接」的结论（落盘 + 广播）。
    * 设置首页「AI 连接」卡片与实况窗侧栏状态点都读它，因此跨窗口一致、重启后仍有效；
@@ -1421,6 +1459,40 @@ export const IPC = {
   WINDOW_COMMAND: 'aibar:window:command',
   AI_TEST_API: 'aibar:ai:test-api',
   AI_LIST_MODELS: 'aibar:ai:list-models',
+  // —— Vbeta 云端：账号密码登录 + 后台只读配置 ——
+  CLOUD_LOGIN: 'aibar:cloud:login',
+  CLOUD_REGISTER: 'aibar:cloud:register',
+  CLOUD_CONFIG: 'aibar:cloud:config',
+  CLOUD_STATUS: 'aibar:cloud:status',
+  CLOUD_LOGOUT: 'aibar:cloud:logout',
+  /** fix19：只读用量看板（平台不设额度，只把消耗摊开给老师看） */
+  CLOUD_USAGE: 'aibar:cloud:usage',
+  /** fix20：跨设备同步（上传 / 恢复设置与课表；密钥字段由服务端剔除） */
+  CLOUD_SYNC: 'aibar:cloud:sync',
+  /** fix20：选通的轻量遥测（只发结构化指标，绝不带 Key / 题目原文） */
+  CLOUD_REPORT: 'aibar:cloud:report',
+  /**
+   * fix20 / B：场景云库列表（我的 + 共享）。
+   * 只读；场景正文由主进程拉，渲染层拿不到令牌。
+   */
+  CLOUD_SCENES: 'aibar:cloud:scenes',
+  /** fix23：撤回自己贡献过的社区样本（凭本地匿名 ID，不需要账号身份） */
+  CLOUD_COMMUNITY_WITHDRAW: 'aibar:cloud:community-withdraw',
+  /**
+   * fix20 / B：把云库里的一个场景载入实验台。
+   * 渲染层只传场景 id，主进程去云端取正文、校验、再组装 LabSession 下发。
+   */
+  LAB_OPEN_SCENE: 'aibar:lab:open-scene',
+  /**
+   * fix21 / D：下载更新包（主进程下载 + 校验 sha256，渲染层只发指令、收进度）。
+   */
+  UPDATE_DOWNLOAD: 'aibar:update:download',
+  /** fix21 / 校本知识库：我的资料列表（只读摘要） */
+  CLOUD_KNOWLEDGE: 'aibar:cloud:knowledge',
+  /** fix21 / D：主 → 渲染，更新下载进度 */
+  UPDATE_PROGRESS: 'aibar:update:progress',
+  /** fix20：点球判据实时诊断带（主进程 → 球窗口，默认关闭） */
+  BALL_DIAG: 'aibar:ball:diag',
   AI_CHAT: 'aibar:ai:chat',
   AI_CHAT_ABORT: 'aibar:ai:chat-abort',
   // —— V1.5 classisland / 主动模式（invoke）——
@@ -1501,6 +1573,13 @@ export const IPC = {
   LAB_AI_PICK: 'aibar:lab:ai-pick',
   /** 主 → 实验台：切实验 / 覆盖参数（本地确定性实验或 AI 选题结果） */
   LAB_SPEC: 'aibar:lab:spec',
+  /**
+   * Valpha-fix16：主 → 实验台「叉掉题解并停止」。
+   *
+   * 老师点 × 时主进程先取消在途的按题生成，再广播这一条：渲染层停播放 / 停 rAF /
+   * 停动画，随后窗口才被收起。下一次重新打开实验台由新的 LAB_SPEC 恢复播放。
+   */
+  LAB_STOP: 'aibar:lab:stop',
   // —— 主 → 渲染（事件，见下方 EVENT_CHANNELS 汇总数组）——
   SETTINGS_CHANGED: 'aibar:settings:changed',
   /** V1.8.5 设置窗深链：主进程把要跳转的分组推给设置窗（见 WindowCommand 的 show-settings.group） */
@@ -1513,14 +1592,6 @@ export const IPC = {
   OVERLAY_BEGIN: 'aibar:overlay:begin',
   OVERLAY_END: 'aibar:overlay:end',
   BALL_STATUS: 'aibar:ball:status',
-  /**
-   * Valpha-fix16：按题生成「静默生成」状态驱动（主 → 球窗）。
-   *
-   * 用户要的是：点球不要立刻弹大框，只在球旁显示一个小窗「生成中」，成功后自动开实验台，
-   * 失败才提示「生成失败」。这条事件只给球窗用，和 BALL_STATUS（情绪光）解耦，
-   * 不让实验生成状态污染球的情绪弧。
-   */
-  LAB_GEN_STATUS: 'aibar:lab:gen:status',
   DOCK_CHANGED: 'aibar:dock:changed',
   /** v1.2 打字同步呼吸：实况窗把「用户正在打字」广播给球窗（球做极轻缩放，像在听着） */
   BALL_TYPING: 'aibar:ball:typing',
@@ -1601,6 +1672,19 @@ export const INVOKE_CHANNELS = [
   IPC.AI_LIST_MODELS,
   IPC.AI_CHAT,
   IPC.AI_CHAT_ABORT,
+  IPC.CLOUD_LOGIN,
+  IPC.CLOUD_REGISTER,
+  IPC.CLOUD_CONFIG,
+  IPC.CLOUD_STATUS,
+  IPC.CLOUD_LOGOUT,
+  IPC.CLOUD_USAGE,
+  IPC.CLOUD_SYNC,
+  IPC.CLOUD_REPORT,
+  IPC.CLOUD_COMMUNITY_WITHDRAW,
+  IPC.CLOUD_SCENES,
+  IPC.LAB_OPEN_SCENE,
+  IPC.UPDATE_DOWNLOAD,
+  IPC.CLOUD_KNOWLEDGE,
   IPC.CLASSISLAND_STATUS,
   // V1.8.4 课表探测 / 导入：这两个通道此前漏登记在清单里。
   // 主进程是逐个 ipcMain.handle 手写注册的，所以运行时没受影响；
@@ -1637,6 +1721,7 @@ export const INVOKE_CHANNELS = [
 /** 全部事件 channel（主→渲染） */
 export const EVENT_CHANNELS = [
   IPC.SETTINGS_CHANGED,
+  IPC.UPDATE_PROGRESS,
   IPC.SETTINGS_NAVIGATE,
   IPC.SESSIONS_CHANGED,
   IPC.SHOT_READY,
@@ -1645,6 +1730,7 @@ export const EVENT_CHANNELS = [
   IPC.OVERLAY_BEGIN,
   IPC.OVERLAY_END,
   IPC.BALL_STATUS,
+  IPC.BALL_DIAG,
   IPC.DOCK_CHANGED,
   IPC.BALL_TYPING,
   IPC.BALL_CLICK_THROUGH,
@@ -1668,6 +1754,7 @@ export const EVENT_CHANNELS = [
   IPC.SHORTCUTS_STATUS,
   // —— Valpha-fix5 3D 实验台（漏登记等于窗口拿不到实验，白屏）——
   IPC.LAB_SPEC,
+  IPC.LAB_STOP,
 ] as const;
 
 // ============ WindowCommand 联合类型（§5.4） ============
@@ -1779,9 +1866,12 @@ export type WindowCommand =
    */
   | { cmd: 'ball-tap' }
   /**
-   * Valpha-fix8：关掉实验台边栏。
+   * Valpha-fix16：**叉掉题解并停止**（不只是收起边栏）。
    *
-   * 边栏改成无边框之后就没有系统关闭按钮了，渲染层要有一条命令能真的把窗口收掉；
+   * 主进程收到后：① `cancelLabGeneration()` 中止在途的按题生成、让这一代的所有
+   * 结果推送失效；② `windows.closeLab()` 广播 LAB_STOP 停播放并收起窗口。
+   *
+   * 边栏无边框，没有系统关闭键，收尾只能由渲染层的 × 发起；
    * 直接 `window.close()` 也能走通，但那条路绕过了 WindowManager 的 `closed` 记账，
    * 窗口被销毁后 `this.lab` 仍指向一个已销毁对象，下一次 `ensureLab` 会撞上
    * `isDestroyed()` 分支——两条收尾路径必须只有一条。
@@ -1862,6 +1952,8 @@ export interface LabSession {
 
 export interface AiBarEventMap {
   'aibar:settings:changed': Settings;
+  /** fix21 / D：更新下载进度 */
+  'aibar:update:progress': UpdateProgress;
   /** V1.8.5 设置窗深链：要跳转的分组键（渲染层按自己的分组键校验，非法回落「通用」） */
   'aibar:settings:navigate': { group: string };
   'aibar:sessions:changed': SessionSummary[];
@@ -1871,8 +1963,8 @@ export interface AiBarEventMap {
   'aibar:overlay:begin': { displayId: number; bounds: Rect };
   'aibar:overlay:end': void;
   'aibar:ball:status': { state: BallStatusState; message?: string };
-  /** Valpha-fix16：按题生成静默生成状态（start=生成中 / done=成功开了实验台 / failed=失败）。message 为失败原因 */
-  'aibar:lab:gen:status': { state: 'start' | 'done' | 'failed'; message?: string };
+  /** fix20 / F：点球判据诊断带（默认关闭，主进程只在开关开启时广播） */
+  'aibar:ball:diag': BallDiagPayload;
   /**
    * V1.8.7 球几何变化广播：停靠态 + 窗口矩形 + **球所在屏的真实工作区**。
    *
@@ -1915,6 +2007,8 @@ export interface AiBarEventMap {
   'aibar:active-mode:changed': ActiveModeState;
   /** Valpha-fix5：主进程把「这次演示哪个 3D 实验 / 什么参数」推给实验台窗口 */
   'aibar:lab:spec': LabSession;
+  /** Valpha-fix16：老师叉掉题解 → 停播放 / 停动画 / 停生成等待态（无载荷） */
+  'aibar:lab:stop': void;
   'aibar:diagram:ready': {
     subject: SubjectKey;
     text: string;
@@ -1951,6 +2045,243 @@ export interface AiBarEventMap {
 // ============ preload API 签名（§5.3） ============
 
 /** 渲染层唯一入口：window.aibar（contextIsolation 下安全暴露） */
+/**
+ * 云端模型目录条目（只读展示用）。
+ * Vbeta：密钥一律由网页后台集中托管，终端不再有「自带 Key」这回事——
+ * 旧 requiresKey / BYOK 字段已彻底移除。
+ */
+export interface CloudModel {
+  /** 用户勾选时的模型键（网页目录里的 key）；平台兜底模型没有这个字段 */
+  key?: string;
+  name: string;
+  modality: string;
+  /** 上游模型 id 由服务端预置，终端只做展示；可能不下发 */
+  model?: string;
+  provider?: string;
+  mock?: boolean;
+  hosted?: boolean;
+  /** 该模型是否已就绪（用户自己的 Key 已配好） */
+  ready?: boolean;
+}
+
+/** 网页后台下发的只读运行配置。**绝不含任何 API Key / 上游地址。** */
+export interface CloudRuntimeConfig {
+  version: number;
+  /** 内部概念，界面一律不展示；仅为兼容老配置保留 */
+  authMode?: string;
+  tenant?: { id: number; name: string; plan: string };
+  user: { id: number; loginName: string | null; displayName: string | null };
+  models: CloudModel[];
+  defaultSceneModel: string;
+  subjectPolicies?: Record<string, string>;
+  subjects?: Array<{ key: string; label: string; promptProfile: string; structures: string }>;
+  features: { allowTeacherModelPick: boolean; consoleUrl: string };
+  quota: unknown;
+  /** 还没配 Key 的服务商（设置页提示用） */
+  pendingProviders?: string[];
+}
+
+/** 账号密码登录结果（令牌留在主进程，不进渲染层明文） */
+export interface CloudLoginResult {
+  ok: boolean;
+  user?: { id: number; tenantId: number; loginName: string; displayName: string; role: string };
+  message?: string;
+}
+
+/** 当前云端登录态（设置页展示用，不含令牌） */
+export interface CloudAccountInfo {
+  loggedIn: boolean;
+  loginName: string;
+  displayName: string;
+  /** 兼容老配置保留，界面不展示 */
+  tenantName?: string;
+  role: string;
+  authMode?: string;
+  config: CloudRuntimeConfig | null;
+}
+
+/** 用量聚合的一段：tokens / 金额（人民币元）/ 调用次数。 */
+export interface CloudUsageAggregate {
+  tokens: number;
+  cost: number;
+  calls: number;
+}
+
+/**
+ * fix20 / F：点球判据实时快照。
+ * 三个布尔与最终落点都来自主进程同一份运行时状态，由 ballTapTarget() 单一真源推导，
+ * 绝不另算一套 —— 否则诊断带显示的会跟真实点球行为对不上。
+ */
+export interface BallDiagPayload {
+  slideshow: boolean;
+  inClass: boolean;
+  /** 探测是否成功；undefined 归一成 null，表示「这次没探」 */
+  probeOk: boolean | null;
+  programDetected: boolean;
+  activeModeOn: boolean;
+  debugMode: boolean;
+  target: 'lab' | 'live';
+  at: number;
+}
+
+/** fix20 / G：跨设备同步结果 */
+export interface CloudSyncResult {
+  ok: boolean;
+  revision: number;
+  updatedAt: string | null;
+  payload?: unknown;
+  message?: string;
+}
+
+/** fix20 / E：遥测上报（键白名单由服务端再校验一次） */
+export interface CloudReportPayload {
+  kind?: string;
+  metrics: Record<string, number | boolean>;
+}
+
+/**
+ * fix21 / 校本知识库：一条资料的摘要（不含正文）。
+ * 正文只在生成那一刻被召回进提示词，平时界面只显示标题、学科与被召回次数。
+ */
+export interface CloudKnowledgeItem {
+  id: number;
+  title: string;
+  subject: string | null;
+  excerpt?: string | null;
+  tags?: string | null;
+  visibility: 'private' | 'shared';
+  useCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** fix21 / 校本知识库列表 */
+export interface CloudKnowledgeList {
+  ok: boolean;
+  items: CloudKnowledgeItem[];
+  stats?: { mine: number; shared: number; used: number };
+  message?: string;
+}
+
+/**
+ * fix21 / D：更新清单（服务端 /api/update/check 的 latest 字段）。
+ * downloadUrl / sha256 都有值时才可能真的下载。
+ */
+export interface UpdateManifest {
+  version: string;
+  notes?: string;
+  releasedAt?: string;
+  channel?: string;
+  /** 主用下载地址（绝对 URL，或相对云端网关的 / 开头路径） */
+  downloadUrl?: string;
+  /**
+   * fix23：**新客户端优先读这个**有序源列表（Gitee → GitHub → 自有网站）。
+   * 为什么不直接改 downloadUrl：已经装出去的 fix21/fix22 客户端只认 downloadUrl，
+   * 不认识 mirrors/sources；把 downloadUrl 换成还没传包的 Gitee 链接，那些客户端
+   * 会**完全下不了更新**。于是 downloadUrl 保留为「旧客户端可用的本站地址」，
+   * 新客户端改用 sources（含 Gitee 主源），两边都不被打破。
+   */
+  sources?: string[];
+  /**
+   * fix23：备用下载源，按数组顺序回退。
+   * 约定顺序：Gitee（主源）→ GitHub（备用 1）→ 自有网站（兜底）。
+   * 自有网站只放最后，避免 96MB 安装包吃掉项目服务器的公网出网流量。
+   * **换源不放松校验**：任何源的字节都必须匹配 sha256（见 main/updater.ts）。
+   */
+  mirrors?: string[];
+  sha256?: string;
+  size?: number;
+  url?: string;
+}
+
+/** fix21 / D：更新下载进度（主进程 → 渲染层） */
+export interface UpdateProgress {
+  state: 'idle' | 'downloading' | 'verifying' | 'done' | 'error';
+  received: number;
+  total: number;
+  percent: number;
+  path?: string;
+  message?: string;
+  error?: string;
+  /** fix23：当前下载源（Gitee / GitHub / 域名），多源回退时 UI 会显示「正在换源」 */
+  source?: string;
+  /** fix23：第几个源（从 1 开始） */
+  sourceIndex?: number;
+  /** fix23：源总数 */
+  sourceCount?: number;
+}
+
+/**
+ * fix20 / B：云端场景库的一条摘要。
+ *
+ * **不包含场景正文** —— 正文（objects / motion / readouts）只在真正载入时由主进程
+ * 按 id 去云端取，渲染层平时拿到的只有标题、学科、一句话简介与标签。
+ */
+export interface CloudSceneItem {
+  id: number;
+  title: string;
+  subject: string | null;
+  subjectLabel?: string | null;
+  brief: string | null;
+  tags: string[];
+  visibility: 'private' | 'shared';
+  reviewStatus?: string;
+  source?: string;
+  useCount?: number;
+  mine?: boolean;
+  createdAt?: string;
+}
+
+/** fix20 / B：拉到的场景列表（我的 + 共享） */
+export interface CloudSceneList {
+  ok: boolean;
+  items: CloudSceneItem[];
+  message?: string;
+}
+
+/**
+ * fix19：云端用量看板（GET /api/me/usage 的只读快照）。
+ *
+ * 产品口径：**平台不给用户设额度**，只把消耗摊开给老师看。
+ * `limit.tokens === null` 表示不限量；老师自己设了上限也默认「只提醒」，
+ * 桌面端只负责展示，不做任何拦截、不缓存、不写进设置与备份。
+ */
+export interface CloudUsage {
+  ok: boolean;
+  currency: string;
+  today: CloudUsageAggregate & {
+    date?: string;
+    used: number;
+    /** 0 = 不限量；字段名保留只为兼容旧调用方，界面不展示 */
+    quota: number;
+    limit: number;
+    unlimited: boolean;
+    action: 'warn' | 'block' | string;
+    remaining: number | null;
+    percent: number | null;
+  };
+  month: CloudUsageAggregate;
+  total: CloudUsageAggregate & { since?: string | null };
+  /** 用户自设的每日上限；null = 不限量 */
+  limit: { tokens: number | null; action: 'warn' | 'block' | string };
+  days?: Array<{ date: string; tokens: number; cost: number; calls: number }>;
+  models?: Array<{ model: string; provider?: string | null; tokens: number; cost: number; calls: number }>;
+  tasks?: Array<{ task: string; tokens: number; calls: number }>;
+  /** fix20 / C：同题缓存命中统计（少烧了多少 token） */
+  cache?: { hits: number; savedTokens: number };
+  /** fix20 / H：自有密钥健康度，服务端已脱敏 */
+  keyHealth?: Array<{
+    provider: string; status: string; statusText: string; message: string; failCount: number;
+  }>;
+  /** fix20 / D：服务端最新版本，供「检查更新」展示 */
+  latestVersion?: string | null;
+  /**
+   * fix21 / D：完整的更新清单（下载地址 + 校验值）。
+   * 渲染层拿不到也不该拿 URL —— 下载由主进程执行，这里只是给界面显示用的元数据。
+   */
+  latest?: UpdateManifest | null;
+}
+
 export interface AiBarApi {
   readonly role: WindowRole;
 
@@ -2044,6 +2375,42 @@ export interface AiBarApi {
     onChunk(cb: (payload: AiBarEventMap['aibar:ai:chunk']) => void): () => void;
     onDone(cb: (payload: AiBarEventMap['aibar:ai:done']) => void): () => void;
     onError(cb: (payload: AiBarEventMap['aibar:ai:error']) => void): () => void;
+  };
+
+  /** Vbeta 云端：账号密码登录 + 后台只读配置（令牌存主进程，不进渲染层） */
+  readonly cloud: {
+    /** 用账号密码登录（身份源由服务端决定：本地 / Halo） */
+    login(args: { username: string; password: string }): Promise<CloudLoginResult>;
+    /** 注册并登录：账号 + 密码（+ 可选姓名），云端立刻开一个独立空间 */
+    register(args: { username: string; password: string; displayName?: string }): Promise<CloudLoginResult>;
+    /** 当前登录态与后台下发的只读配置 */
+    status(): Promise<CloudAccountInfo>;
+    /** 重新拉取后台配置（管理员改了模型/学科策略后点「刷新」） */
+    config(): Promise<CloudRuntimeConfig | null>;
+    /** fix19：只读用量快照（今日 / 本月 / 累计 tokens 与金额）；未登录返回 null */
+    usage(): Promise<CloudUsage | null>;
+    /** fix20 / G：跨设备同步。push 上传设置与课表，pull 取回云端那份 */
+    sync(action: 'push' | 'pull', payload?: unknown): Promise<CloudSyncResult>;
+    /** fix20 / E：选通的轻量遥测，只发结构化指标 */
+    report(payload: CloudReportPayload): Promise<{ ok: boolean }>;
+    /** fix23：撤回自己贡献过的社区样本，返回删除条数 */
+    communityWithdraw(): Promise<number>;
+    /** fix20 / B：拉云端场景库列表（我的 + 共享），只读摘要 */
+    scenes(): Promise<CloudSceneList>;
+    /**
+     * fix21 / 校本知识库：拉我的资料列表（只读摘要）。
+     * 上传与编辑在网页后台做（那边有完整的编辑体验），桌面端只用来确认「资料在、会被召回」。
+     */
+    knowledge(): Promise<CloudKnowledgeList>;
+    /**
+     * fix21 / D：下载更新包。主进程下载到「下载/AiBAR-更新」并校验 sha256，
+     * 完成后**不自动安装**，只提示老师自己双击。
+     */
+    downloadUpdate(manifest: UpdateManifest): Promise<{ ok: boolean; path?: string; message: string }>;
+    /** fix21 / D：订阅下载进度 */
+    onUpdateProgress(cb: (p: UpdateProgress) => void): () => void;
+    /** 清除本地令牌并退出 */
+    logout(): Promise<void>;
   };
 
   readonly classisland: {
@@ -2153,6 +2520,16 @@ export interface AiBarApi {
     onSpec(cb: (session: LabSession) => void): () => void;
     /** 老师点「让 AI 按屏幕选题」：主进程截屏 + 模型选题，完成后通过 onSpec 推结果 */
     requestAi(): Promise<{ ok: boolean; message: string }>;
+    /**
+     * fix20 / B：把云库里的一个场景载入实验台。
+     * 渲染层只传 id；主进程取正文、校验、组装 LabSession 后打开窗口。
+     */
+    openScene(id: number): Promise<{ ok: boolean; message: string }>;
+    /**
+     * Valpha-fix16：订阅「叉掉题解并停止」。收到后停播放 / 停动画 / 停生成等待态；
+     * 主进程随后收起窗口。返回退订函数。
+     */
+    onStop(cb: () => void): () => void;
   };
 
   readonly window: {

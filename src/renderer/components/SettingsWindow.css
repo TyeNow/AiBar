@@ -545,10 +545,12 @@
   background: var(--surface);
   transition: border-color var(--dur-2) var(--ease);
 }
+/* 语义修正：「未配置」是**中性状态**而不是警告 —— 用灰（--status-off）而不是琥珀。
+ * 琥珀留给「已配好但还没验证」（ready），那才是真正需要老师留意的情况。 */
 .ai-status-card[data-state='ready'] { border-left-color: var(--status-warn); }
 .ai-status-card[data-state='ok'] { border-left-color: var(--status-ok); }
 .ai-status-card[data-state='error'] { border-left-color: var(--status-danger); }
-.ai-status-card[data-state='empty'] { border-left-color: var(--status-warn); }
+.ai-status-card[data-state='empty'] { border-left-color: var(--status-off); }
 
 .ai-status-head {
   display: flex;
@@ -566,7 +568,7 @@
 .ai-status-card[data-state='ready'] .ai-status-dot { background: var(--status-warn); box-shadow: 0 0 0 3px var(--status-warn-bg); }
 .ai-status-card[data-state='ok'] .ai-status-dot { background: var(--status-ok); box-shadow: 0 0 0 3px var(--status-ok-bg); }
 .ai-status-card[data-state='error'] .ai-status-dot { background: var(--status-danger); box-shadow: 0 0 0 3px var(--status-danger-bg); }
-.ai-status-card[data-state='empty'] .ai-status-dot { background: var(--status-warn); box-shadow: 0 0 0 3px var(--status-warn-bg); }
+.ai-status-card[data-state='empty'] .ai-status-dot { background: var(--status-off); box-shadow: 0 0 0 3px var(--status-off-bg); }
 .ai-status-title {
   flex: 1 1 auto;
   min-width: 0;
@@ -586,7 +588,7 @@
 .ai-status-card[data-state='ready'] .ai-status-pill { background: var(--status-warn-bg); color: var(--status-warn); }
 .ai-status-card[data-state='ok'] .ai-status-pill { background: var(--status-ok-bg); color: var(--status-ok); }
 .ai-status-card[data-state='error'] .ai-status-pill { background: var(--status-danger-bg); color: var(--status-danger); }
-.ai-status-card[data-state='empty'] .ai-status-pill { background: var(--status-warn-bg); color: var(--status-warn); }
+.ai-status-card[data-state='empty'] .ai-status-pill { background: var(--status-off-bg); color: var(--status-off); }
 
 .ai-status-meta {
   display: flex;
@@ -1398,4 +1400,97 @@
   font-size: var(--fs-2);
   color: var(--text-2);
   line-height: 1.55;
+}
+
+/* —— fix19 云端用量看板（只读）——
+   两列数字卡，窄窗（480px 设置页）下不挤压；颜色/字号/圆角一律走全局令牌。 */
+.settings-root .cloud-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+.settings-root .cloud-usage-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-2, 6px);
+}
+.settings-root .cloud-usage-label,
+.settings-root .cloud-usage-sub {
+  font-size: var(--fs-2);
+  color: var(--text-3);
+}
+.settings-root .cloud-usage-value {
+  font-size: var(--fs-5, var(--fs-4));
+  font-weight: 700;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .settings-root .cloud-usage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ——— Vbeta：分组页头 + 自动补齐的设置项描述 ——— */
+.settings-root .settings-group-intro {
+  padding: 2px 4px 14px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+.settings-root .settings-group-intro-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.settings-root .settings-group-intro-title {
+  margin: 0;
+  font-size: var(--fs-5, 18px);
+  font-weight: 700;
+  color: var(--text-1);
+}
+.settings-root .settings-group-intro-count {
+  flex: none;
+  font-size: var(--fs-2);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.settings-root .settings-group-intro-summary {
+  margin: 8px 0 0;
+  font-size: var(--fs-3);
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.settings-root .settings-group-intro-tip {
+  margin: 6px 0 0;
+  font-size: var(--fs-2);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+/*
+ * 自动插入的描述是「第三个子元素」。原来的 .set-field / .set-toggle / .set-row
+ * 是 flex + space-between，直接多一个孩子会挤成三列，所以让父级换行、
+ * 描述独占最后一整行。只有真正被注入过的行才加 .set-has-auto-desc，
+ * 不改动任何已有布局。
+ */
+.settings-root .set-has-auto-desc {
+  flex-wrap: wrap;
+}
+.settings-root .set-desc-auto {
+  flex: 0 0 100%;
+  order: 9;
+  margin-top: 4px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.settings-root .set-toggle.set-has-auto-desc .set-toggle-text {
+  flex: 1 1 auto;
 }

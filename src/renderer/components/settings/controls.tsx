@@ -3,6 +3,21 @@
  * 所有组件签名、类名与交互行为一字未改；被多个分组共用，故留在共享文件而非随某个分组搬走。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { settingByLabel, uniqueSettingIdByLabel } from './registry';
+
+/**
+ * Vbeta：描述与 id 都只从 registry 读，控件不再各自手抄一份说明。
+ * - 调用方显式传了 `desc` / `settingId` 时以调用方为准（有些行文案更具体）；
+ * - 否则按可见 label 反查登记项自动补齐；
+ * - label 一条对不上就原样留空，绝不硬塞一句不相关的说明。
+ */
+function autoDesc(label: string, desc?: string): string {
+  return desc ?? settingByLabel(label)?.description ?? '';
+}
+
+function autoId(label: string, settingId?: string): string | undefined {
+  return settingId ?? uniqueSettingIdByLabel(label);
+}
 
 /* —— 控件 —— */
 
@@ -24,11 +39,12 @@ function Toggle({
    */
   settingId?: string;
 }): JSX.Element {
+  const text = autoDesc(label, desc);
   return (
-    <label className="set-toggle" data-setting-id={settingId}>
+    <label className="set-toggle" data-setting-id={autoId(label, settingId)}>
       <div className="set-toggle-text">
         <div className="set-label">{label}</div>
-        {desc && <div className="set-desc">{desc}</div>}
+        {text && <div className="set-desc">{text}</div>}
       </div>
       <button
         type="button"
@@ -47,13 +63,18 @@ function Segmented<T extends string>({
   value,
   options,
   onChange,
+  label,
+  settingId,
 }: {
   value: T;
   options: Array<{ value: T; label: string; swatch?: string }>;
   onChange: (v: T) => void;
+  /** Vbeta：所属设置项的可见标题，用于自动挂 data-setting-id（通常外层 DescField 已经带了） */
+  label?: string;
+  settingId?: string;
 }): JSX.Element {
   return (
-    <div className="segmented">
+    <div className="segmented" data-setting-id={label ? autoId(label, settingId) : settingId}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -74,15 +95,17 @@ function TextField({
   onChange,
   password,
   placeholder,
+  settingId,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   password?: boolean;
   placeholder?: string;
+  settingId?: string;
 }): JSX.Element {
   return (
-    <div className="set-field">
+    <div className="set-field" data-setting-id={autoId(label, settingId)}>
       <span className="set-label">{label}</span>
       <input
         className="text-input"
@@ -118,6 +141,7 @@ function NumberField({
   step = 1,
   suffix,
   onChange,
+  settingId,
 }: {
   label: string;
   value: number;
@@ -126,6 +150,7 @@ function NumberField({
   step?: number;
   suffix?: string;
   onChange: (v: number) => void;
+  settingId?: string;
 }): JSX.Element {
   const [draft, setDraft] = useState(String(value));
 
@@ -143,7 +168,7 @@ function NumberField({
   };
 
   return (
-    <div className="set-field">
+    <div className="set-field" data-setting-id={autoId(label, settingId)}>
       <span className="set-label">
         {label}
         {suffix ? <span className="set-field-suffix">{suffix}</span> : null}
@@ -175,16 +200,19 @@ function DescField({
   label,
   desc,
   children,
+  settingId,
 }: {
   label: string;
   desc?: string;
   children: ReactNode;
+  settingId?: string;
 }): JSX.Element {
+  const text = autoDesc(label, desc);
   return (
-    <div className="set-field set-field-desc">
+    <div className="set-field set-field-desc" data-setting-id={autoId(label, settingId)}>
       <span className="set-field-text">
         <span className="set-label">{label}</span>
-        {desc ? <span className="set-desc">{desc}</span> : null}
+        {text ? <span className="set-desc">{text}</span> : null}
       </span>
       <span className="set-field-control">{children}</span>
     </div>
@@ -197,14 +225,16 @@ function SelectField({
   value,
   options,
   onChange,
+  settingId,
 }: {
   label: string;
   value: string;
   options: string[];
   onChange: (v: string) => void;
+  settingId?: string;
 }): JSX.Element {
   return (
-    <div className="set-field">
+    <div className="set-field" data-setting-id={autoId(label, settingId)}>
       <span className="set-label">{label}</span>
       <select
         className="text-input"
@@ -228,6 +258,7 @@ function SliderField({
   max,
   step,
   onChange,
+  settingId,
 }: {
   label: string;
   value: number;
@@ -235,9 +266,10 @@ function SliderField({
   max: number;
   step: number;
   onChange: (v: number) => void;
+  settingId?: string;
 }): JSX.Element {
   return (
-    <div className="set-field">
+    <div className="set-field" data-setting-id={autoId(label, settingId)}>
       <span className="set-label">
         {label}（{value}）
       </span>

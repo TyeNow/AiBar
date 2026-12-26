@@ -306,6 +306,51 @@ export function defaultLabParams(id: LabExperimentId): LabParams {
 }
 
 /**
+ * Valpha-fix22：枚举参数的「值 ↔ 下标」换算（**唯一实现，UI 与内核共用**）。
+ *
+ * 背景（真 bug）：枚举参数有两个空间——
+ *  - **值空间**：模型给的 min / step / max，例如「电流方向：min=1, step=1, 有 2 项」；
+ *  - **下标空间**：options 数组的第几项，0 起。
+ *
+ * 内置实验里两者恰好重合（全是 min=0, step=1），所以早期没暴露问题；
+ * 但「AI 按题生成」的场景由模型自由写，它常写 min=1 / step=2 这类非零步长，
+ * 于是旧代码出现三处不一致：
+ *  ① `normParam` 把 `def` 按**下标**钳到 [0, len-1]，可 min/max 仍留在值空间；
+ *  ② 实验台下拉框的 `<option value>` 用值空间，显示的文案却按下标取；
+ *  ③ 内核 `Math.round(p.kind)` 又是下标语义。
+ * 结果就是：老师选「向上 +y」，内核读到的却是另一项，画面与选项对不上。
+ *
+ * 现在统一约定：**枚举参数的值 = min + 下标 × step**，内核拿到的就是值空间数值，
+ * UI 用下面两个函数换算，杜绝各处自己四舍五入。
+ */
+export function optionIndexOf(p: LabParamSpec, value: number): number {
+  const n = p.options?.length ?? 0;
+  if (n <= 0) return 0;
+  const step = p.step > 1e-9 ? p.step : 1;
+  const idx = Math.round((value - p.min) / step);
+  return Math.min(n - 1, Math.max(0, idx));
+}
+
+/** 第 idx 个选项对应的数值（值空间） */
+export function optionValueAt(p: LabParamSpec, idx: number): number {
+  const n = p.options?.length ?? 0;
+  if (n <= 0) return p.def;
+  const step = p.step > 1e-9 ? p.step : 1;
+  const i = Math.min(n - 1, Math.max(0, Math.round(idx)));
+  return p.min + i * step;
+}
+
+/** 把任意数值吸附到最近的合法选项值（越界则夹到首/末项） */
+export function snapOptionValue(p: LabParamSpec, value: number): number {
+  const n = p.options?.length ?? 0;
+  if (n <= 0) return value;
+  const step = p.step > 1e-9 ? p.step : 1;
+  const raw = Number.isFinite(value) ? value : p.def;
+  const idx = Math.round((raw - p.min) / step);
+  return p.min + Math.min(n - 1, Math.max(0, idx)) * step;
+}
+
+/**
  * 把任意外部输入（AI JSON / 老配置 / 用户手输）钳成合法参数。
  * 未知 key 直接丢；非有限数、字符串数字、null 一律回落默认；枚举型按 step 就近取整。
  */

@@ -104,6 +104,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './Ball.css';
 import type {
   ActiveModeState,
+  BallDiagPayload,
   BallMaterial,
   BallQuickKey,
   BallStatusState,
@@ -112,6 +113,7 @@ import type {
   SubjectKey,
 } from '../../shared/types';
 import { ballBadgeLabel } from '../../shared/ball-badge';
+import { currentSubjectOf } from '../../shared/schedule-current';
 import { IPC } from '../../shared/types';
 import {
   IconScreenshot,
@@ -136,12 +138,16 @@ import { LINE_LENGTH, LINE_HIT_THICK } from '../../shared/ball-geometry';
 // V1.10 触摸拖动：阈值 / 阻尼 / 夹取 / 吸附边 / 写入锁全部来自共享纯函数（可单测），
 // 渲染层只负责「什么时候调用」，不自己写任何数值。
 import {
+  FLUSH_FALLBACK_MS,
+  PALM_SUPPRESS_MS,
   SNAP_DELAY_MS,
   WRITE_LOCK_MS,
   clampToWorkArea,
   computeDragTarget,
   dragThreshold,
+  isLargeScreenTouch,
   isLongPress,
+  isPalmTouch,
   isWriteLocked,
   pickDockEdge,
   shouldBeginDrag,
@@ -198,7 +204,7 @@ const BALL_WIN_MIN_W = 280;
  * 改动这里必须同步 Ball.css 末尾的「可交互区」契约块（那边显式把 pointer-events 钉成 auto，
  * 防止将来有人在父层加 `pointer-events:none` 把命中判定悄悄打断）。
  */
-const INTERACTIVE_SELECTOR = '.aibar-ball-slot, .aibar-skills-dock, .aibar-line-hit, .aibar-labgen';
+const INTERACTIVE_SELECTOR = '.aibar-ball-slot, .aibar-skills-dock, .aibar-line-hit';
 /** 穿透命中判定节流（≈一帧一次）：mousemove 极高频，elementFromPoint 会触发一次命中测试 */
 const CLICK_THROUGH_THROTTLE_MS = 16;
 /**
@@ -375,6 +381,14 @@ interface DragState {
   last: { x: number; y: number } | null;
   /** 排队中的 rAF 句柄；null = 当前没有待写帧 */
   rafId: number | null;
+  /**
+   * Vbeta 一体机：rAF 兜底定时器。一体机 GPU 弱 / 窗口被节流时 rAF 可能几十到上百 ms
+   * 才回调一次，手指动了球却不动。超过 FLUSH_FALLBACK_MS 就由定时器兜底写同一份 pending，
+   * 两个通道互斥（谁先到谁取消另一个），仍然严格「一次 pending 只写一次」。
+   */
+  flushTimerId: ReturnType<typeof setTimeout> | null;
+  /** 本次拖动生效的阈值（大屏触摸会放宽），全程固定，不允许逐帧变化 */
+  threshold: number;
   /** 是否已越过拖动阈值 */
   moved: boolean;
   /** 本次拖动开始时贴的是哪条边（null = 本来就球态）——吸附迟滞要用 */
@@ -534,16 +548,6 @@ export function Ball(): ReactNode {
    * 徽标 busy 分支因此恒为 false（保留参数是为了不动 ball-badge 的既有契约）。
    */
   const diagramGenerating = false;
-  /**
-   * Valpha-fix16：按题生成「静默生成」小窗状态。
-   * idle = 不显示；start = 球旁显示「生成中」；done = 已成功开实验台（小窗立即隐藏）；
-   * failed = 球旁显示「生成失败」+ 重试入口。配合主进程 LAB_GEN_STATUS 广播。
-   */
-  const [aiGen, setAiGen] = useState<{ state: 'idle' | 'start' | 'done' | 'failed'; message?: string }>({
-    state: 'idle',
-  });
-  /** aiGen 面板在场时禁止窗口穿透，保证小窗按钮可点（见 pushClickThrough 守卫） */
-  const aiGenActiveRef = useRef(false);
   /** V1.5 文科听声：麦克风采集进行中（驱动「听声」视觉态） */
   const [listening, setListening] = useState(false);
   /** V1.7-1 打盹：60s 无鼠标移动/按键后为 true；由 data-dozing 驱动 CSS，JS 不逐帧改样式 */
@@ -651,12 +655,16 @@ export function Ball(): ReactNode {
     pending: null,
     last: null,
     rafId: null,
+    flushTimerId: null,
+    threshold: dragThreshold('mouse'),
     moved: false,
     fromEdge: null,
     downAt: 0,
   });
   /** 写入锁截止时刻：松手提交后 `WRITE_LOCK_MS` 内，任何位置回写一律丢弃 */
   const writesLockedUntilRef = useRef(0);
+  /** Vbeta：最近一次判为掌触的时刻 + PALM_SUPPRESS_MS，用来吃掉随后补发的 click */
+  const palmUntilRef = useRef(0);
   /**
    * 本次拖动产生的序号：每次 startDrag 自增。
    * DOCK_CHANGED 回写只认「序号 == 当前拖动」的写入回执，把上一轮迟到的旧帧挡在回写之外。
@@ -695,6 +703,9 @@ export function Ball(): ReactNode {
   // fix4：老配置缺这个字段时按「开」处理（与 DEFAULT_SETTINGS 对齐）；显式 false 仍然关得掉
   const voiceRecognitionEnabled = useSettingsStore((s) => s.settings?.voiceRecognition?.enabled ?? true);
   const pptAuthorized = useSettingsStore((s) => s.settings?.pptAuthorized ?? false);
+  /** fix20 / F：点球判据诊断带，默认关闭；开启后显示三个判据灯与本次落点结论 */
+  const ballDiagStrip = useSettingsStore((s) => s.settings?.ballDiagStrip === true);
+  const [ballDiag, setBallDiag] = useState<BallDiagPayload | null>(null);
 
   /** 由 settings.quickActions 推导实际渲染的坞按钮（仅 visible，按 order 升序） */
   const dockActions: QuickActionEntry[] = quickActions
@@ -861,9 +872,6 @@ export function Ball(): ReactNode {
    * 绝不让「本地以为发过了」这种镜像过期挡住后续纠正。
    */
   function pushClickThrough(through: boolean, reason: string): void {
-    // Valpha-fix16：按题生成的「生成中 / 失败」小窗在场时，禁止开启穿透（否则小窗按钮收不到点击）。
-    // 小窗收起（idle）后，下一次 mousemove 判定会按真实命中恢复穿透。
-    if (through && aiGenActiveRef.current) return;
     if (throughRef.current === through) return;
     throughRef.current = through;
     try {
@@ -1039,6 +1047,8 @@ export function Ball(): ReactNode {
    * 每次抬手后浏览器补发的那个 click —— 否则一次抬手会触发两次。
    */
   function onBallClick(e: React.MouseEvent): void {
+    // Vbeta 一体机：掌触被 startDrag 拒绝后，浏览器仍会补发一个 click，必须一并吃掉
+    if (performance.now() < palmUntilRef.current) return;
     if (swallowClickRef.current) {
       swallowClickRef.current = false;
       return;
@@ -1147,6 +1157,24 @@ export function Ball(): ReactNode {
     const d = dragRef.current;
     // —— 闸门（顺序写死：先判断能不能拖，再动任何状态）——
     if (d.pointerId !== null) return; // 单指锁：已有一次拖动在进行
+    /**
+     * Vbeta 一体机：掌 / 指根误触。
+     *
+     * 大屏上老师讲课时手掌常压到球所在的屏幕区域，驱动报出来的接触椭圆
+     * 比指尖大一个数量级。若不拦，这一下会被当成「点球」弹出实验台，
+     * 或者把悬浮球拖走——课上最难解释的一类「我没碰它怎么自己动了」。
+     * 早退后本次手势完全不挂 up 监听，也就不会走 emitTap；随后浏览器补发的
+     * click 由 onBallClick 开头的 palmUntil 守卫吃掉。
+     */
+    if (isPalmTouch(e.pointerType, e.width, e.height, ballSize)) {
+      palmUntilRef.current = performance.now() + PALM_SUPPRESS_MS;
+      logDrag('drag:palm-reject', {
+        pointerType: e.pointerType,
+        contact: Math.round(Math.max(e.width, e.height)),
+        ballSize,
+      });
+      return;
+    }
     if (e.pointerType === 'mouse' && e.button !== 0) return; // 只认左键（触摸的 button 恒为 0）
     if (e.isPrimary === false) return; // 非主指针不参与
     if (dragDisabled) return;
@@ -1189,6 +1217,12 @@ export function Ball(): ReactNode {
       ? clampToWorkArea({ x: down.x - ballSize / 2, y: down.y - ballSize / 2 }, ballSize, currentWorkArea())
       : readCachedBallPos();
 
+    /**
+     * Vbeta 一体机：阈值按「屏幕宽度（DIP）+ 指针类型」一次算定，整次拖动固定。
+     * 1920 DIP 以上的大屏触摸放宽到 12 DIP，避免指腹落点抖动把轻点判成拖动；
+     * 鼠标 / 小屏触摸仍是原值，探针与既有回归不受影响。
+     */
+    d.threshold = dragThreshold(e.pointerType, isLargeScreenTouch(currentWorkArea().width, e.pointerType));
     d.pointerId = e.pointerId;
     d.originBall = originBall;
     d.originScreen = down;
@@ -1233,7 +1267,7 @@ export function Ball(): ReactNode {
       baseX: Math.round(originBall.x),
       baseY: Math.round(originBall.y),
       edge: fromEdge ?? null,
-      threshold: dragThreshold(e.pointerType),
+      threshold: d.threshold,
     });
 
     /** 彗尾滞后量：上一采样点的球位（只做视觉，不参与位置计算） */
@@ -1246,10 +1280,10 @@ export function Ball(): ReactNode {
       const dx = ev.screenX - d.originScreen.x;
       const dy = ev.screenY - d.originScreen.y;
       if (!d.moved) {
-        if (!shouldBeginDrag(Math.hypot(dx, dy), ev.pointerType)) return; // 阈值内视为点击
+        if (!shouldBeginDrag(Math.hypot(dx, dy), ev.pointerType, d.threshold)) return; // 阈值内视为点击
         d.moved = true;
         setDragging(true); // 越过阈值即进入拖动浮起态（只渲染一次）
-        logDrag('drag:begin', { pointerType: ev.pointerType, threshold: dragThreshold(ev.pointerType) });
+        logDrag('drag:begin', { pointerType: ev.pointerType, threshold: d.threshold });
       }
       d.lastScreen = { x: ev.screenX, y: ev.screenY };
       /**
@@ -1318,6 +1352,10 @@ export function Ball(): ReactNode {
       if (d.rafId !== null) {
         cancelAnimationFrame(d.rafId);
         d.rafId = null;
+      }
+      if (d.flushTimerId !== null) {
+        clearTimeout(d.flushTimerId);
+        d.flushTimerId = null;
       }
       d.pending = null;
       dragActiveRef.current = false;
@@ -1486,19 +1524,48 @@ export function Ball(): ReactNode {
    * 写入锁生效时直接丢弃 —— 但**不清 pending**：下一帧若锁已过期会照常写出去，
    * 既保证「松手后 300ms 内没有迟到的旧位置」，又不会把合法的新位置吃掉。
    */
+  /**
+   * Vbeta 一体机：把「写一次 pending」抽成唯一出口，rAF 与兜底定时器共用。
+   * 谁先到谁取消另一个 —— 一次 pending 仍然只写一次，单帧单写铁律不变。
+   *
+   * 改动前有两个只有低帧率机器上才暴露的问题：
+   * ① rAF 被节流（一体机 GPU 弱、窗口被系统降帧）时，几十到上百 ms 不回调，
+   *    手指已经移开球还停在原地，就是老师说的「拖着不跟手」；
+   * ② 某一帧恰好撞上上一轮遗留的写入锁时，旧实现直接 return 且**不再排队**，
+   *    pending 留在内存里，若此时手指停住就没有下一个 move 来重排，球僵在半路。
+   */
+  function flushPending(): void {
+    const d = dragRef.current;
+    if (d.rafId !== null) {
+      cancelAnimationFrame(d.rafId);
+      d.rafId = null;
+    }
+    if (d.flushTimerId !== null) {
+      clearTimeout(d.flushTimerId);
+      d.flushTimerId = null;
+    }
+    if (!d.pending || d.pointerId === null) return;
+    if (isWriteLocked(performance.now(), writesLockedUntilRef.current)) {
+      const wait = Math.max(16, writesLockedUntilRef.current - performance.now() + 1);
+      d.flushTimerId = setTimeout(() => {
+        d.flushTimerId = null;
+        scheduleFlush();
+      }, wait);
+      return;
+    }
+    const p = d.pending;
+    d.pending = null;
+    // 打点：探针据此逐帧核对「一帧一次、每帧不跳」——这是单帧单写的唯一证据
+    logDrag('drag:write', { x: p.x, y: p.y });
+    writeBallPos(p);
+  }
+
   function scheduleFlush(): void {
     const d = dragRef.current;
-    if (d.rafId !== null) return;
-    d.rafId = requestAnimationFrame(() => {
-      d.rafId = null;
-      if (!d.pending || d.pointerId === null) return;
-      if (isWriteLocked(performance.now(), writesLockedUntilRef.current)) return;
-      const p = d.pending;
-      d.pending = null;
-      // 打点：探针据此逐帧核对「一帧一次、每帧不跳」——这是单帧单写的唯一证据
-      logDrag('drag:write', { x: p.x, y: p.y });
-      writeBallPos(p);
-    });
+    if (d.rafId !== null || d.flushTimerId !== null) return;
+    d.rafId = requestAnimationFrame(flushPending);
+    // rAF 迟迟不来时由定时器兜底；两个通道互斥，不会双写
+    d.flushTimerId = setTimeout(flushPending, FLUSH_FALLBACK_MS);
   }
 
   /**
@@ -1627,6 +1694,8 @@ export function Ball(): ReactNode {
    * 现在细线的 click 与球的 click 分别由各自容器消费，恢复归恢复、聊天归聊天。
    */
   function onLineClick(e: React.MouseEvent): void {
+    // Vbeta 一体机：同上，细线态的掌触也不能把球放出来
+    if (performance.now() < palmUntilRef.current) return;
     if (swallowClickRef.current) {
       // V1.10：细线的「点一下变回球」已由 pointerdown（按下即脱离）完成，
       // 抬手后补发的 click 只需吃掉，不能再 undock 一次（会多跳一下）。
@@ -1742,6 +1811,16 @@ export function Ball(): ReactNode {
     }
   }
 
+  /** fix20 / F：只在开关打开时订阅判据广播；关掉立刻清空，不留一条旧诊断带 */
+  useEffect(() => {
+    if (!ballDiagStrip) {
+      setBallDiag(null);
+      return undefined;
+    }
+    const off = window.aibar.window.on(IPC.BALL_DIAG, (p) => setBallDiag(p));
+    return off;
+  }, [ballDiagStrip]);
+
   useEffect(() => {
     // 情绪光：由 AI 状态流驱动（busy/pulse=思考中；error=出错；回到 idle=本轮完成）
     const off1 = window.aibar.window.on(IPC.BALL_STATUS, (p) => {
@@ -1851,22 +1930,10 @@ export function Ball(): ReactNode {
     });
     // 打字同步呼吸（v1.2）
     const off3 = window.aibar.window.on(IPC.BALL_TYPING, (p) => setTyping(!!p?.typing));
-    // Valpha-fix16：按题生成静默生成状态（驱动球旁「生成中 / 失败」小窗）
-    const off4 = window.aibar.window.on(IPC.LAB_GEN_STATUS, (p: { state: 'start' | 'done' | 'failed'; message?: string }) => {
-      if (p.state === 'done') {
-        // 实验台已开在球上方，小窗使命结束，立刻收起（不闪「已生成」）
-        setAiGen({ state: 'idle' });
-        aiGenActiveRef.current = false;
-        return;
-      }
-      setAiGen({ state: p.state, message: p.message });
-      aiGenActiveRef.current = p.state === 'start' || p.state === 'failed';
-    });
     return () => {
       off1();
       off2();
       off3();
-      off4();
       resetInteraction();
     };
   }, []);
@@ -1985,13 +2052,20 @@ export function Ball(): ReactNode {
     const apply = (st?: {
       phase?: string;
       currentIndex?: number;
+      states?: readonly string[];
       today?: Array<{ index?: number; subject?: SubjectKey | null }>;
     }): void => {
       setQuiet(!!st && st.phase === 'on-class');
-      // fix4：把课表的当前科目/相位带给文科听声判定，便携版不再因为读不到科目而永不开麦
-      const list = Array.isArray(st?.today) ? st.today : [];
-      const cur = list.find((l) => Number(l?.index) === Number(st?.currentIndex));
-      setScheduleRuntime({ subject: cur?.subject ?? null, phase: st?.phase ?? null });
+      /**
+       * fix22：按 `states` 的 'current' 取当前科目，不用 `index === currentIndex` 找。
+       *
+       * `currentIndex` 是**节次号**（ClassIsland 可跳号，如 1/2/5），
+       * 按它找节次会拿到**另一节**——数学课上被判成语文，
+       * 于是「文科听声」在错误的学科上开麦 / 不开麦。
+       * 口径与主进程、设置页摘要、课堂纪要完全一致（shared/schedule-current.ts）。
+       */
+      const cur = currentSubjectOf(st);
+      setScheduleRuntime({ subject: cur, phase: st?.phase ?? null });
     };
     void window.aibar.schedule
       .get()
@@ -2513,6 +2587,47 @@ export function Ball(): ReactNode {
       onClick={onBallClick}
       onContextMenu={onContextMenu}
     >
+      {/*
+        fix20 / F：点球判据诊断带。
+        放在球右上方的空白区（大窗固定 280×176，球只占左上 96×96），
+        pointer-events:none 保证不吞任何点击、不参与拖拽、不改窗口几何。
+        判据与落点由主进程 ballTapTarget() 同源下发，不另算一套。
+      */}
+      {ballDiagStrip && (
+        <div
+          className="aibar-diag-strip"
+          aria-hidden="true"
+          /**
+           * 竖向位置**跟着球心走**：坞朝下时球贴在窗口左上、球心 = ballSize/2；
+           * 坞朝上时球贴窗口左下、球心 = DOCK_H + ballSize/2。
+           * 用 CSS 变量把球心传下去，样式里就能真正对齐，
+           * 而不是像原来那样贴窗口顶边、在球旁边悬空一块。
+           */
+          style={{ ['--ball-center-y' as string]: `${dockSide === 'above' ? DOCK_H + ballSize / 2 : ballSize / 2}px` }}
+        >
+          <div className="aibar-diag-title">点球判据</div>
+          <div className="aibar-diag-lamps">
+            <span data-ok={ballDiag?.slideshow ? 'y' : 'n'} title="此刻是否在放映">放映</span>
+            <span data-ok={ballDiag?.inClass ? 'y' : 'n'} title="课表是否判定正在上课">上课</span>
+            <span
+              data-ok={ballDiag?.probeOk === true ? 'y' : ballDiag?.probeOk === false ? 'n' : 'u'}
+              title="窗口探测是否成功"
+            >探测</span>
+          </div>
+          <div className="aibar-diag-result">
+            {ballDiag ? (ballDiag.target === 'lab' ? '→ 生成题解' : '→ 实况窗') : '等待采样…'}
+          </div>
+          {ballDiag && (
+            <div className="aibar-diag-why">
+              {ballDiag.target === 'lab'
+                ? '程序已确认 + 正在上课'
+                : !ballDiag.activeModeOn ? '主动模式没开'
+                  : !ballDiag.programDetected ? '没检测到对应程序'
+                    : !ballDiag.inClass ? '现在不在上课' : '按规则回落'}
+            </div>
+          )}
+        </div>
+      )}
       {/* 球本体（V1.9：data-anchor 常驻 = 坞朝向，球永远贴窗口左上/左下角；造型由 data-ball 选择）。
           悬停只切坞的显隐，球的定位一个像素都不动 —— 这是「鼠标移上去球不跑」的关键。 */}
       <div
@@ -2693,73 +2808,6 @@ export function Ball(): ReactNode {
                 </span>
               </li>
             </ul>
-          </div>
-        )}
-        {/* Valpha-fix16：按题生成「生成中 / 失败」小窗，显示在球旁，绝不点球即弹大框。
-            整块用 .aibar-labgen 标记（已进 INTERACTIVE_SELECTOR），并吞掉指针事件，
-            避免触发根节点的拖拽 / 发 ball-tap。 */}
-        {aiGen.state !== 'idle' && (
-          <div
-            className={`aibar-labgen aibar-labgen-${aiGen.state}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onPointerUp={(e) => e.stopPropagation()}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {aiGen.state === 'start' && (
-              <>
-                <span className="aibar-labgen-spin" aria-hidden />
-                <div className="aibar-labgen-body">
-                  <div className="aibar-labgen-title">正在读题生成实验…</div>
-                  <div className="aibar-labgen-sub">按屏幕上的题目实时搭建 3D 实验，请稍候</div>
-                </div>
-              </>
-            )}
-            {aiGen.state === 'failed' && (
-              <>
-                <div className="aibar-labgen-body">
-                  <div className="aibar-labgen-title aibar-labgen-fail">生成失败</div>
-                  <div className="aibar-labgen-sub">{aiGen.message ?? '没能按这道题生成可互动实验'}</div>
-                </div>
-                <div className="aibar-labgen-actions">
-                  <button
-                    type="button"
-                    className="aibar-labgen-btn aibar-labgen-primary"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAiGen({ state: 'idle' });
-                      window.aibar.window.command({ cmd: 'ball-tap' });
-                    }}
-                  >
-                    重试
-                  </button>
-                  <button
-                    type="button"
-                    className="aibar-labgen-btn"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAiGen({ state: 'idle' });
-                      window.aibar.window.command({ cmd: 'open-lab' });
-                    }}
-                  >
-                    打开内置实验
-                  </button>
-                  <button
-                    type="button"
-                    className="aibar-labgen-btn aibar-labgen-close"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAiGen({ state: 'idle' });
-                    }}
-                  >
-                    关闭
-                  </button>
-                </div>
-              </>
-            )}
           </div>
         )}
       </div>

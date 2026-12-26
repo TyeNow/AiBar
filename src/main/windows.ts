@@ -1825,11 +1825,6 @@ export class WindowManager {
     this.broadcast(IPC.BALL_STATUS, { state, message });
   }
 
-  /** Valpha-fix16：按题生成静默生成状态广播（球窗据此显示「生成中 / 失败」小窗，不弹大框） */
-  setLabGenStatus(state: 'start' | 'done' | 'failed', message?: string): void {
-    this.broadcast(IPC.LAB_GEN_STATUS, { state, message });
-  }
-
   // ============ 前台应用名（M4 引用卡来源，3s 缓存） ============
 
   async getForegroundApp(): Promise<string> {
@@ -1907,15 +1902,22 @@ export class WindowManager {
   }
 
   /**
-   * Valpha-fix8：收起边栏（`close-lab` 命令走这里）。
+   * Valpha-fix16：**叉掉题解并停止**（`close-lab` 命令走这里）。
    *
-   * 用 `hide()` 而不是 `close()`：窗口留着，下次点球是"秒开"，
-   * 不必重新创建 WebGL 上下文（重建一次要 300–600ms，还会打断正在跑的实验）。
-   * 真正的销毁统一由 `destroyAll()` 在退出时处理。
+   * 三件事一次做完：
+   *  ① 清掉 `pendingLabSpec` —— 下次点球是一份全新的题解，不复原刚被叉掉的那一份；
+   *  ② 广播 `LAB_STOP` —— 渲染层停播放 / 停 rAF / 停动画，隐藏窗口不再空转 WebGL；
+   *  ③ `hide()` 而不是 `close()`：窗口留着，下次点球"秒开"，不必重建 WebGL 上下文
+   *     （重建一次要 300–600ms）。真正的销毁统一由 `destroyAll()` 在退出时处理。
+   *
+   * 后台生成的取消在 ipc 层的 `cancelLabGeneration()`（先于本方法调用）。
+   * 两层配合才不会「叉掉之后几秒模型返回、又自己弹回来」。
    */
   closeLab(): void {
+    this.pendingLabSpec = null;
     const win = this.lab;
     if (!win || win.isDestroyed()) return;
+    win.webContents.send(IPC.LAB_STOP);
     win.hide();
   }
 

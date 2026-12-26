@@ -42,6 +42,7 @@ import type {
 } from '../../../shared/types';
 import { SUBJECT_LABEL } from '../../../shared/subjects';
 import { lessonDurationMinutes, parseLessonHm } from '../../../shared/lesson-time';
+import { currentLessonOf } from '../../../shared/schedule-current';
 
 /** 星期下拉：0=周日 … 6=周六；-1=每天都上 */
 export const WEEKDAY_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
@@ -189,10 +190,21 @@ export interface ScheduleSummary {
  */
 export function buildSummary(schedule: ScheduleState): ScheduleSummary {
   const list = schedule.today ?? [];
-  const cur =
-    schedule.currentIndex > 0
-      ? list.find((l) => l.index === schedule.currentIndex) ?? list[schedule.currentIndex - 1]
-      : undefined;
+  /**
+   * fix22：当前节次的取法改为共用 `shared/schedule-current.ts`。
+   *
+   * 旧实现按 `currentIndex` 找：`list.find(l => l.index === currentIndex) ?? list[currentIndex - 1]`。
+   * 但 `currentIndex` 是**节次号**而不是数组下标（ClassIsland 的节次号可以跳号，
+   * 如 1/2/5），于是：
+   *  - 节次号跳号时 `list[currentIndex - 1]` 可能是 undefined；
+   *  - 节次号整体偏移时 find 命中的是**另一节**（数学课上显示语文）。
+   * 更糟的是课间/放学时 `currentIndex` 仍留着上一节课的值 —— 于是课间还显示
+   * 「现在第 1 节 · 语文」，看起来像还在上课。
+   *
+   * 现在统一按 `states` 里的 'current' 找（与 `today` 同序同长，无需索引换算），
+   * 找不到（确实没在上课）才按节次号兜底。口径与主进程完全一致。
+   */
+  const cur = currentLessonOf(schedule) ?? undefined;
   let currentText = '';
   if (list.length === 0) {
     currentText = '';

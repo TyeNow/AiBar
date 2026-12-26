@@ -20,10 +20,13 @@ import {
   type LabSceneHandle,
 } from '../lab/scenes';
 import { createGeneratedScene, type GeneratedSceneHandle } from '../lab/generated-scene';
+import { composeSnapshotBlob } from '../lab/snapshot';
 import {
   LAB_EXPERIMENTS,
   defaultLabParams,
   getLabExperiment,
+  optionIndexOf,
+  optionValueAt,
   type LabExperiment,
   type LabExperimentId,
   type LabParams,
@@ -141,6 +144,8 @@ export function LabWindow(): JSX.Element {
     target: new THREE.Vector3(0, 0, 0),
   });
   const errorRef = useRef<string | null>(null);
+  /** fix16：叉掉题解后 rAF 循环空转，不再渲染 / 推进物理；下次点球由 applySession 复位 */
+  const stoppedRef = useRef(false);
 
   paramsRef.current = params;
   playingRef.current = playing;
@@ -197,6 +202,8 @@ export function LabWindow(): JSX.Element {
 
   /** 套用一次主进程推来的会话：可能带回「AI 按题生成」的场景，也可能是内置实验 */
   const applySession = useCallback((s: LabSession) => {
+    // fix16：主进程重新下发题解 = 新的一次点球，解除上一次「叉掉」的停止态
+    stoppedRef.current = false;
     if (s.scene) {
       // 主进程已经校验过一遍，这里再校验一次：跨进程传过来的数据不能默认可信
       const v = validateLabSceneSpec(s.scene, { strictVars: true });
@@ -243,6 +250,9 @@ export function LabWindow(): JSX.Element {
     stateRef.current = initialLabState(found.id, merged);
     tRef.current = 0;
     setT(0);
+    // 重新打开的题解要从头演示，不能沿用上一次「叉掉」时的暂停态
+    playingRef.current = true;
+    setPlaying(true);
     setSource(s.source);
     setNote(s.note);
     resetView();
@@ -253,6 +263,16 @@ export function LabWindow(): JSX.Element {
     let alive = true;
     const off = window.aibar.lab.onSpec((s) => {
       if (alive && s && typeof s.experiment === 'string') applySession(s);
+    });
+    // fix16：主进程「叉掉题解」→ 停播放 / 停动画 / 停生成等待态
+    const offStop = window.aibar.lab.onStop(() => {
+      if (!alive) return;
+      stoppedRef.current = true;
+      playingRef.current = false;
+      setPlaying(false);
+      setAiBusy(false);
+      setToast(null);
+      setNote('已停止题解（球还在，再点一次会按当前屏幕重新生成）');
     });
     void window.aibar.lab
       .current()
@@ -266,6 +286,7 @@ export function LabWindow(): JSX.Element {
     return () => {
       alive = false;
       off();
+      offStop();
     };
   }, [applySession]);
 
@@ -406,6 +427,8 @@ export function LabWindow(): JSX.Element {
     let lastUi = 0;
     const loop = (now: number): void => {
       raf = requestAnimationFrame(loop);
+      // fix16：题解被叉掉后彻底停渲染 / 停物理 / 停自转，隐藏窗口不再空转 WebGL
+      if (stoppedRef.current) return;
       const rawDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       const step = stepOnceRef.current;
@@ -436,8 +459,6 @@ export function LabWindow(): JSX.Element {
           labScene.root.rotation.y = tRef.current * 0.12;
         }
       }
-      // fix16：屏幕空间去重——放在自转之后、render 之前，避免透视投影下相邻标注叠字
-      if (gen) gen.declutter(camera, stage.clientWidth, stage.clientHeight);
       grid.visible = gridRef.current?.visible ?? true;
       renderer.render(scene, camera);
       frameRef.current += 1;
@@ -571,6 +592,38 @@ export function LabWindow(): JSX.Element {
   }, [experimentId]);
 
   /**
+   * fix22：把参数恢复到「当前实验 / 当前 AI 场景」的默认值。
+   *
+   * 与 `reset` 的区别：`reset` 只把时间与物理状态退回 0（画面回到初始帧），
+   * `resetParams` 改的是参数本身（摆长、阻尼、电流方向……）。
+   * 两者互补：参数被拖歪后老师往往想「回到标准条件重新讲一遍」，
+   * 之前只能重开窗口，AI 生成的场景甚至会连同题目一起丢。
+   */
+  const resetParams = useCallback(() => {
+    const specNow = specRef.current;
+    const next = specNow ? sceneDefaultParams(specNow) : defaultLabParams(experimentId);
+    paramsRef.current = next;
+    setParams(next);
+    // 参数一改，物理状态必须同步复位，否则画面是「新参数 + 旧状态」的混合态
+    stateRef.current = specNow
+      ? initialSceneState(specNow, next)
+      : initialLabState(experimentId, next);
+    tRef.current = 0;
+    setT(0);
+    setToast('参数已恢复到默认值');
+  }, [experimentId]);
+
+  /** 参数是否已被改动（决定「恢复默认参数」按钮是否可点、是否要亮起来） */
+  const paramsDirty = useMemo(() => {
+    const specNow = sceneSpec;
+    const base = specNow ? sceneDefaultParams(specNow) : defaultLabParams(experimentId);
+    for (const k of Object.keys(base)) {
+      if (Math.abs((params[k] ?? base[k]) - base[k]) > 1e-9) return true;
+    }
+    return false;
+  }, [params, experimentId, sceneSpec]);
+
+  /**
    * Valpha-fix8：主进程在**点球那一刻**就已经开始读题生成了（handleOpenLab 里 `labAutoAi`）。
    *
    * 于是这里必须能识别"正在自动生成"：否则老师看到顶部那颗按钮会以为「还得再点一次」，
@@ -581,6 +634,13 @@ export function LabWindow(): JSX.Element {
   const busy = aiBusy || autoBusy;
 
   const closeLab = useCallback(() => {
+    // 先在本地立刻停，不等主进程 round-trip（那一刻动画还在跑会显得"没反应"）；
+    // 主进程收到命令后会取消在途生成、广播 LAB_STOP、收起窗口。
+    stoppedRef.current = true;
+    playingRef.current = false;
+    setPlaying(false);
+    setAiBusy(false);
+    setToast(null);
     void window.aibar.window.command({ cmd: 'close-lab' });
   }, []);
 
@@ -618,18 +678,34 @@ export function LabWindow(): JSX.Element {
     }
   }, []);
 
+  /**
+   * fix22：导出的 PNG 里**带上实验标题与实时读数**。
+   *
+   * 之前只 `canvas.toBlob()`，导出的是纯 3D 画面——而读数是叠在画布上的 DOM 覆盖层，
+   * 根本进不了图片。于是老师把截图发到群里，学生看到的是一根摆动的线，
+   * 却看不到「周期 T = 2.01 s」「机械能 E = 0.49 J/kg」这些真正要讲的东西。
+   *
+   * 现在用离屏 2D 画布合成：左边贴 3D 画面，右上角画一张半透明读数卡（标题 + 读数 + t）。
+   * 尺寸按 canvas 的 devicePixelRatio 走，投影出来不糊。
+   */
   const saveSnapshot = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     try {
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const blob = await composeSnapshotBlob(canvas, {
+        title: viewSpec.title,
+        subtitle: `${viewSpec.subjectLabel} · ${source === 'ai' ? 'AI 按题生成' : '内置实验'}`,
+        readouts: readoutsRef.current,
+        t: tRef.current,
+        dynamic: viewSpec.dynamic,
+      });
       if (!blob) throw new Error('画布导出失败');
       const bytes = await blob.arrayBuffer();
       const name = `AiBAR-3D实验-${experimentId}-${Date.now()}.png`;
       const api = window.aibar.attachments;
       if (api && typeof api.saveFile === 'function') {
         const att = await api.saveFile(name, bytes.byteLength, bytes);
-        setToast(`已保存截图：${att?.path ?? name}`);
+        setToast(`已保存截图（含读数）：${att?.path ?? name}`);
       } else {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -637,12 +713,105 @@ export function LabWindow(): JSX.Element {
         a.download = name;
         a.click();
         URL.revokeObjectURL(url);
-        setToast('已导出截图');
+        setToast('已导出截图（含读数）');
       }
     } catch (e) {
       setToast(`截图失败：${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [experimentId]);
+  }, [experimentId, viewSpec, source]);
+
+  /**
+   * fix22：键盘快捷键。
+   *
+   * 课堂上老师的手基本不离键盘——鼠标要指画面、要翻页 PPT。
+   * 之前实验台只能全靠点，暂停/截图/网格这些高频操作都得去够工具条。
+   *
+   * 约定（界面上也会写出来，老师不用背）：
+   *   空格 = 播放 / 暂停      ← 最常用
+   *   S     = 保存截图        ← 讲到关键帧就要一张
+   *   G     = 网格开关
+   *   R     = 复位（时间与物理状态）
+   *   1..4  = 速度 0.25× / 0.5× / 1× / 2×
+   *   ← / → = 上一个 / 下一个实验
+   *
+   * **输入框聚焦时不拦截**：select（枚举参数）与 range（滑块）聚焦时，
+   * 空格应当是「切换选项」，不是「播放/暂停」。所以先看事件目标。
+   */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const tgt = e.target as HTMLElement | null;
+      const tag = tgt?.tagName ?? '';
+      const inField = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tgt?.isContentEditable === true;
+      // 枚举下拉聚焦时，方向键要留给选项，不能拿去切实验
+      if (e.key === ' ' && inField) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+      if (e.key === ' ') {
+        e.preventDefault();
+        setPlaying((v) => !v);
+        return;
+      }
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        void saveSnapshot();
+        return;
+      }
+      if (e.key === 'g' || e.key === 'G') {
+        e.preventDefault();
+        setGridOn((v) => !v);
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        reset();
+        return;
+      }
+      if (e.key >= '1' && e.key <= '4') {
+        e.preventDefault();
+        setSpeed(SPEEDS[Number(e.key) - 1] ?? 1);
+        return;
+      }
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inField) {
+        e.preventDefault();
+        const ids = LAB_EXPERIMENTS.map((x) => x.id);
+        const cur = ids.indexOf(experimentId);
+        const next = e.key === 'ArrowRight'
+          ? ids[(cur + 1 + ids.length) % ids.length]!
+          : ids[(cur - 1 + ids.length) % ids.length]!;
+        chooseExperiment(next);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [experimentId, saveSnapshot, reset, chooseExperiment]);
+
+  /**
+   * fix22：把读数复制成文本（贴到 PPT 备注 / 教案 / 微信群）。
+   *
+   * 老师最常做的事是「把这几个数抄进 PPT」——人工抄容易抄错单位，
+   * 复制则保证与画面上显示的完全一致。
+   */
+  const copyReadouts = useCallback(async () => {
+    const rows = readoutsRef.current;
+    if (!rows.length) {
+      setToast('当前没有读数可复制');
+      return;
+    }
+    const head = `${viewSpec.title}　${viewSpec.subjectLabel}`;
+    const body = rows
+      .map((r) => `${r.label}：${formatReadout(r)}`)
+      .join('\n');
+    const tail = viewSpec.dynamic ? `t = ${tRef.current.toFixed(2)} s` : '';
+    const text = [head, body, tail].filter(Boolean).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast('读数已复制到剪贴板');
+    } catch {
+      // 剪贴板在部分环境（无焦点 / 权限受限）会失败，给一个可手动复制的兜底
+      setToast(`复制失败，文本如下：\n${text}`);
+    }
+  }, [viewSpec]);
+
 
   useEffect(() => {
     if (!toast) return;
@@ -698,7 +867,7 @@ export function LabWindow(): JSX.Element {
           >
             {busy ? '正在读题…' : '重新读题'}
           </button>
-          <button type="button" className="lab-close" onClick={closeLab} title="收起边栏（球还在，随时可以再唤出）" aria-label="收起边栏">
+          <button type="button" className="lab-close" onClick={closeLab} title="叉掉题解并停止生成（球还在，再点一次会按当前屏幕重新读题）" aria-label="叉掉题解并停止">
             ×
           </button>
         </div>
@@ -765,57 +934,110 @@ export function LabWindow(): JSX.Element {
                 {viewSpec.dynamic ? `t = ${t.toFixed(2)} s` : '静态实验 · 拖动可自由旋转'}
               </div>
             </div>
-            <div className="lab-hint-float">左键拖拽旋转 · 滚轮缩放 · 右键拖拽平移</div>
+            {/*
+              fix22：快捷键提示。
+              之前只写「左键拖拽旋转 · 滚轮缩放 · 右键拖拽平移」——只讲鼠标。
+              老师上课时手不离键盘，把新增的键盘操作写出来，用的人立刻知道；
+              不知道的人也不受干扰（一行小字而已）。
+            */}
+            <div className="lab-hint-float">
+              左键拖拽旋转 · 滚轮缩放 · 右键拖拽平移
+              <span className="lab-hint-keys">空格 播放/暂停 · S 截图 · G 网格 · R 复位 · ←→ 换实验</span>
+            </div>
           </div>
 
+          {/*
+            fix21 · 工具栏重排：
+            此前是**一长条平铺**（播放/单步/复位 | 速度 5 个 | 视角 5 个 | 网格 | 自动旋转 | 保存截图），
+            在 520 宽的实验台里挤成两行、字号被压得很小，而且「速度」「视角」只是
+            两个飘着的字，读者得自己猜哪几个按钮属于哪一组。
+            改成两行分组：上排只放「播放控制」，下排是「速度 / 视角 / 显示」三组，
+            每组前面有小标题。按钮一个没少、行为一个没变，只是排布与措辞更清楚。
+          */}
           <div className="lab-toolbar">
-            <button type="button" className="lab-btn" onClick={() => setPlaying((v) => !v)}>
-              {playing ? '⏸ 暂停' : '▶ 播放'}
-            </button>
-            <button
-              type="button"
-              className="lab-btn"
-              onClick={() => {
-                stepOnceRef.current = true;
-                setPlaying(false);
-              }}
-            >
-              单步
-            </button>
-            <button type="button" className="lab-btn" onClick={reset}>复位</button>
-            <span className="lab-tool-sep" />
-            <span className="lab-tool-label">速度</span>
-            {SPEEDS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                className={`lab-chip ${speed === v ? 'is-on' : ''}`}
-                onClick={() => setSpeed(v)}
-              >
-                {v}×
+            <div className="lab-tool-row">
+              <span className="lab-tool-label">播放</span>
+              <button type="button" className="lab-btn lab-btn-primary" onClick={() => setPlaying((v) => !v)}>
+                {playing ? '⏸ 暂停' : '▶ 播放'}
               </button>
-            ))}
-            <span className="lab-tool-sep" />
-            <span className="lab-tool-label">视角</span>
-            {Object.keys(LAB_CAMERA_PRESETS).map((name) => (
               <button
-                key={name}
                 type="button"
-                className={`lab-chip ${preset === name ? 'is-on' : ''}`}
-                onClick={() => choosePreset(name)}
+                className="lab-btn"
+                onClick={() => {
+                  stepOnceRef.current = true;
+                  setPlaying(false);
+                }}
               >
-                {name}
+                单步
               </button>
-            ))}
-            <span className="lab-tool-sep" />
-            <button type="button" className={`lab-chip ${gridOn ? 'is-on' : ''}`} onClick={() => setGridOn((v) => !v)}>网格</button>
-            <button type="button" className={`lab-chip ${autoRotate ? 'is-on' : ''}`} onClick={() => setAutoRotate((v) => !v)}>自动旋转</button>
-            <button type="button" className="lab-btn" onClick={() => void saveSnapshot()}>保存截图</button>
+              <button type="button" className="lab-btn" onClick={reset}>复位</button>
+              <span className="lab-tool-spacer" />
+              {/* fix22：复制读数（贴 PPT / 教案 / 群里），避免人工抄错单位 */}
+              <button
+                type="button"
+                className="lab-btn"
+                onClick={() => void copyReadouts()}
+                disabled={readouts.length === 0}
+                title="把当前读数复制成文本（可直接粘进 PPT 备注或教案）"
+              >
+                复制读数
+              </button>
+              <button type="button" className="lab-btn" onClick={() => void saveSnapshot()} title="导出 PNG（含标题与实时读数）">
+                保存截图
+              </button>
+            </div>
+            <div className="lab-tool-row">
+              <span className="lab-tool-label">速度</span>
+              {SPEEDS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`lab-chip ${speed === v ? 'is-on' : ''}`}
+                  onClick={() => setSpeed(v)}
+                >
+                  {v}×
+                </button>
+              ))}
+              <span className="lab-tool-sep" />
+              <span className="lab-tool-label">视角</span>
+              {Object.keys(LAB_CAMERA_PRESETS).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`lab-chip ${preset === name ? 'is-on' : ''}`}
+                  onClick={() => choosePreset(name)}
+                >
+                  {name}
+                </button>
+              ))}
+              <span className="lab-tool-sep" />
+              <span className="lab-tool-label">显示</span>
+              <button type="button" className={`lab-chip ${gridOn ? 'is-on' : ''}`} onClick={() => setGridOn((v) => !v)}>网格</button>
+              <button type="button" className={`lab-chip ${autoRotate ? 'is-on' : ''}`} onClick={() => setAutoRotate((v) => !v)}>自动旋转</button>
+            </div>
           </div>
         </section>
 
         <aside className="lab-params">
-          <div className="lab-params-title">实验参数</div>
+          <div className="lab-params-head">
+            <div className="lab-params-title">实验参数</div>
+            {/*
+              fix22：加「恢复默认参数」。
+              之前的实验台只有「复位」（把时间与物理状态退回 0），参数一旦被拖歪就只能
+              靠心里记住数值一个个拖回去——老师上课时把「摆长」拖到 3 m 想恢复，
+              只能重开窗口（连 AI 生成的场景也会被一并丢掉）。这一颗按钮只重置参数，
+              不动当前实验、不动已生成的内容。
+            */}
+            <button
+              type="button"
+              className="lab-btn lab-btn-mini"
+              onClick={resetParams}
+              disabled={!paramsDirty}
+              title="把每条参数恢复到该实验（或该 AI 场景）的默认值"
+            >
+              恢复默认参数
+            </button>
+          </div>
           <p className="lab-brief">{viewSpec.brief}</p>
           {viewSpec.params.map((p) => (
             <div className="lab-param" key={p.key} data-param-key={p.key}>
@@ -823,19 +1045,24 @@ export function LabWindow(): JSX.Element {
                 <label htmlFor={`lab-param-${p.key}`}>{p.label}</label>
                 <span className="lab-param-value">
                   {p.options
-                    ? p.options[Math.round(params[p.key] ?? p.def)]
+                    ? p.options[optionIndexOf(p, params[p.key] ?? p.def)]
                     : `${(params[p.key] ?? p.def).toFixed(p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0)}${p.unit ? ` ${p.unit}` : ''}`}
                 </span>
               </div>
               {p.options ? (
+                /*
+                  fix22：枚举参数一律走 optionIndexOf / optionValueAt（值 ↔ 下标换算）。
+                  旧代码显示文案按「下标」取、<option value> 却按「值」写，
+                  模型给的 min 不是 0 时（AI 按题生成的场景常见）就选 A 显示 B。
+                */
                 <select
                   id={`lab-param-${p.key}`}
                   className="lab-select"
-                  value={Math.round(params[p.key] ?? p.def)}
+                  value={optionValueAt(p, optionIndexOf(p, params[p.key] ?? p.def))}
                   onChange={(e) => setParam(p.key, Number(e.target.value))}
                 >
                   {p.options.map((label, i) => (
-                    <option key={label} value={p.min + i * p.step}>{label}</option>
+                    <option key={label} value={optionValueAt(p, i)}>{label}</option>
                   ))}
                 </select>
               ) : (

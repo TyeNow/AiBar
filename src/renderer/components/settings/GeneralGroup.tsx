@@ -115,6 +115,8 @@ export function General({
   const aiProvider = matchProviderByBaseUrl(s.baseUrl);
   const [backupPhase, setBackupPhase] = useState<BackupPhase>('idle');
   const [backupMessage, setBackupMessage] = useState('');
+  /** fix23：撤回社区贡献后的回显（不弹窗、不打断老师） */
+  const [communityMsg, setCommunityMsg] = useState('');
   // 手动备份成功时间（本次会话内）；自动备份时间由主进程广播的 ts 提供，拿不到就显示「尚未备份」
   const [manualBackupAt, setManualBackupAt] = useState<number | null>(null);
   /** 可恢复备份清单：null = 还没点开过（不主动读盘），[] = 读到了但一份都没有 */
@@ -274,7 +276,63 @@ export function General({
         onChange={(v) => void set({ labAutoAi: v })}
       />
 
-      <div className="set-field">
+      {/*
+        fix23 · 隐私与社区。
+        三条独立开关，边界写死在文案里：默认「社区优先开、上传关、匿名收集关」。
+        老师最关心的是「我的题目会不会被传走」——所以上传开关默认关，
+        并且明确写出不存题目原文 / 截图 / 账号；撤回按钮给一条可反悔的路。
+      */}
+      <div className="set-divider" />
+      <div className="classisland-section">隐私与社区</div>
+      <Toggle
+        label="解题时优先从社区获得"
+        desc="同一道题如果社区里已经有合格的实验，直接拿来用，不再调用模型（更快，也不花你的 token）。没命中才照常按题生成。"
+        checked={s.communityFirst !== false}
+        settingId="general.communityFirst"
+        onChange={(v) => void set({ communityFirst: v })}
+      />
+      <Toggle
+        label="同意上传题目样本"
+        desc="默认关闭。开启后，只会把「结构合格」的实验按题目指纹（不可逆哈希）贡献到社区；不上传题目原文、不上传截图、不记录你的账号或学校。关掉后不再贡献。"
+        checked={s.shareQuestionSamples === true}
+        settingId="general.shareQuestionSamples"
+        onChange={(v) => void set({ shareQuestionSamples: v })}
+      />
+      <Toggle
+        label="匿名用户信息收集"
+        desc="默认关闭。开启后只上报结构化计数（版本 / 系统 / 学科 / 事件类型）以及崩溃、实验生成失败的「原因分类」；服务端还有白名单再过滤一次。任何题目、截图、错误原文、堆栈、API Key、姓名都进不来。"
+        checked={s.telemetryOptIn === true}
+        settingId="general.telemetryOptIn"
+        onChange={(v) => void set({ telemetryOptIn: v })}
+      />
+      <div className="set-row">
+        <span className="set-label">我的社区贡献</span>
+        <button
+          type="button"
+          className="link"
+          data-setting-id="general.communityWithdraw"
+          onClick={() => void (async () => {
+            const bridge = window.aibar?.cloud;
+            const n = bridge && typeof bridge.communityWithdraw === 'function'
+              ? await bridge.communityWithdraw().catch(() => 0)
+              : 0;
+            setCommunityMsg(n > 0 ? `已撤回 ${n} 份贡献的样本` : '没有可撤回的样本（或当前未登录云端）');
+          })()}
+        >
+          撤回我贡献的样本
+        </button>
+      </div>
+      {communityMsg && <p className="set-hint">{communityMsg}</p>}
+
+      {/*
+        fix21 · 布局修正：
+        此前这一行用的是 .set-field（flex + space-between），但里面塞了
+        「标签 + 下拉 + 一整段说明」三个子元素 → flex 把它们挤在同一行，
+        标签被压到换行（「内置兜底实/验」断成两截），说明文字也贴在下拉右边，
+        读起来像两段拼贴。改成竖排卡片：标签一行、下拉一行、说明一段，
+        与其它分组里的说明段落同节奏。
+      */}
+      <div className="set-field set-field-stack">
         <label className="set-label" htmlFor="lab-default-experiment">内置兜底实验</label>
         <select
           id="lab-default-experiment"

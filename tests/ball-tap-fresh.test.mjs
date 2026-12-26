@@ -7,6 +7,9 @@
  *
  * fix12 把分流规则改对了（active || demoDetected），但喂给规则的 `getDetection()`
  * 是 3s 轮询缓存，还叠了退出放映 6s 去抖与探针帧 12s 有效期。规则没错，事实是旧的。
+ * fix16 又把规则收紧成「认证程序 + 在上课」；本文件验的是**程序事实**这一半，
+ * 所以下面的落点断言统一走「调试模式（只认程序、不看课表）」语境，
+ * 让结果完全由 sampleNow() 的即时采样决定。
  * fix13 又错在「用窗口枚举否决进程信号」；fix14 定为：
  *   **放映类进程在 → ppt=true；进程全关 → ppt=false**，窗口层只做诊断增强。
  *
@@ -60,6 +63,14 @@ function samplers(names, result) {
 
 const okProbe = (windows) => ({ ok: true, windows, monitors: [MONITOR] });
 
+/**
+ * fix16：判据已改成「认证程序 + 在上课」。这些用例要钉死的是「程序事实」，
+ * 所以用调试模式语境（只认程序、不看课表，inClass 故意传 false）把课表这一半摘掉，
+ * 落点就完全由 sampleNow() 的即时结果决定。
+ */
+const tapInDebug = (programDetected) =>
+  ballTapTarget({ activeModeOn: true, debugMode: true, inClass: false, programDetected });
+
 /** 去掉注释行：文档里回顾旧实现不算残留代码 */
 function onlyCode(src) {
   return src.split('\n').filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l)).join('\n');
@@ -82,7 +93,7 @@ test('A) PPT 放映中点球：即时采样命中放映窗口 → 实验台', as
   assert.equal(fresh.slideshow, true);
   assert.equal(fresh.probeOk, true);
   // 关键：即使 activeMode 六道门没全绿，只要现场在放东西就该进实验台
-  assert.equal(ballTapTarget({ active: false, demoDetected: fresh.ppt }), 'lab');
+  assert.equal(tapInDebug(fresh.ppt), 'lab');
 });
 
 test('B) 退出放映但 PowerPoint 进程还在：仍判演示 → 实验台（fix14）', async () => {
@@ -95,7 +106,7 @@ test('B) 退出放映但 PowerPoint 进程还在：仍判演示 → 实验台（
   assert.equal(fresh.ppt, true, '放映类进程还开着，点球就该进实验台');
   assert.equal(fresh.slideshow, false, '编辑窗口不该被说成「正在放映」');
   assert.equal(fresh.probeOk, true);
-  assert.equal(ballTapTarget({ active: false, demoDetected: fresh.ppt }), 'lab');
+  assert.equal(tapInDebug(fresh.ppt), 'lab');
   // 即时采样不写轮询状态机：自动门控仍由 tick() 自己管，两条时间线不打架
   assert.equal(d.getDetection().ppt, true, 'sampleNow 不该擅自改缓存状态');
 });
@@ -114,7 +125,7 @@ test('B2) WPS 放映窗口标题：进程在 + 标题含 Slide Show → 实验�
     const fresh = await d.sampleNow();
     assert.equal(fresh.ppt, true, `${name} 在，就该判演示`);
     assert.equal(fresh.slideshow, true, 'Slide Show 标题应增强诊断');
-    assert.equal(ballTapTarget({ active: false, demoDetected: fresh.ppt }), 'lab');
+    assert.equal(tapInDebug(fresh.ppt), 'lab');
   }
 });
 
@@ -131,7 +142,7 @@ test('C) 完全关掉 PowerPoint：进程都没了 → 立即实况窗，且不�
   assert.equal(fresh.ppt, false);
   assert.equal(fresh.slideshow, false);
   assert.equal(probeCalls, 0, '没有放映类进程时不该白跑一次 PowerShell');
-  assert.equal(ballTapTarget({ active: false, demoDetected: fresh.ppt }), 'live');
+  assert.equal(tapInDebug(fresh.ppt), 'live');
 });
 
 test('D) 缓存污染不影响即时事实：状态机停在 ppt=true，现采仍给 false', async () => {
@@ -146,7 +157,7 @@ test('E) 探针不可用时回退进程判定，不让点球失去实验台入�
   const fresh = await d.sampleNow();
   assert.equal(fresh.ppt, true, '与 tick() 的兜底口径一致：拿不到窗口层就信进程');
   assert.equal(fresh.slideshow, undefined);
-  assert.equal(ballTapTarget({ active: false, demoDetected: fresh.ppt }), 'lab');
+  assert.equal(tapInDebug(fresh.ppt), 'lab');
 });
 
 test('F) 白板 / 展台随设置勾选，由进程名单即时给出', async () => {

@@ -6,15 +6,22 @@ directories:
   # V1.0.0-alpha：**每次构建都要用全新的目录名**。
   # electron-builder 会先清空上一轮的 win-unpacked；安全删除守卫可能拒绝该操作，
   # 因此为本次版本使用全新的输出目录。
-  output: release-Valpha-fix16
+  # Valpha-fix15-cloud（含 B 路云端网关集成）：另起全新目录，避免清空上一版 win-unpacked。
+  output: release-Vbeta
   buildResources: build
 
-# V1.8.5：指向「精简版」electron 分发目录（scripts/trim-electron-dist.mjs 生成）。
-# 两件事一起做：① 跳过 electron-builder 从 GitHub 下载（本机直连超时）；
-#              ② 只带 zh-CN / en-US 两种语言包 —— electron 自带 55 个语言包共 49MB，
-#                 而 electron-builder 自带的 electronLanguages 是「复制完再删」，
-#                 会撞上 safe-delete 守卫的批量删除闸门（构建直接失败）。
-electronDist: build/electron-dist-min
+# fix19：本机是 Linux 沙箱，node_modules/electron/dist 是 linux 版，不能直接打 Windows 包。
+# 以前让 electron-builder 联网下载 win32 electron，镜像在本沙箱只有 ~10KB/s，
+# 一次打包会挂十几分钟甚至失败（fix19 首次打包就卡在这里）。
+# 改用本地 build/electron-win32-x64（官方完整 win32-x64 分发），全程离线、可复现。
+#
+# 注意：**仍用完整分发 build/electron-win32-x64**，不要改成 build/electron-dist-min。
+# Vbeta / #70 起 trim 脚本已不再剔 GPU / 媒体 DLL（实验台是 Three.js WebGLRenderer，
+# 一体机没硬件加速时靠 ANGLE + SwiftShader 兜底），但精简目录仍少 53 个语言包、
+# 且 build-win.mjs 每次会按「有没有 win32 源」重新生成它，来源不稳定。
+# 语言包由下面的 electronLanguages 筛即可，没必要让 electronDist 依赖一份中间产物。
+# 历史：fix19 第一版误用精简分发（当时确实剔了 WebGL 兜底 DLL）导致 3D 实验台退化，已回退。
+electronDist: build/electron-win32-x64
 
 # V1.8.5 瘦身：Electron 自带 50 种语言包，locales 目录解压后占 49MB。
 # 只留中英文（界面语言 + 英文兜底），其余 48 种在打包时剔除。
@@ -43,6 +50,11 @@ files:
 
 # V1.3 配套壁纸：复制到安装目录 resources/wallpapers（asar 内路径无法被 shell.openPath 打开）
 extraResources:
+  # Vbeta / #70：壁纸只放 JPEG。原 PNG 两张共 3.12MB，PNG 本身已是压缩格式、NSIS 的
+  # LZMA 对它几乎压不动，等于原样进安装包；转 JPEG q=94 / 4:4:4 后共 0.49MB，
+  # 实测平均像素误差 < 1（肉眼无差），净省约 2.6MB —— 给 Gitee 100M 附件上限留余量。
+  # 原始 PNG 留在 build/wallpapers-source/（不在打包目录内）。换新图时照这条重转：
+  #   python3 -c "from PIL import Image; im=Image.open('X.png').convert('RGB'); im.save('X.jpg','JPEG',quality=94,subsampling=0,optimize=True,progressive=True)"
   - from: build/wallpapers
     to: wallpapers
   # V1.8.5：版本号文件放在 asar 之外 —— 打包后 app.getVersion() 返回的是 exe 文件版本（0.0.0），
@@ -56,7 +68,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  artifactName: ${productName}-Setup-Valpha-fix16.${ext}
+  artifactName: ${productName}-Setup-Vbeta.${ext}
   # Linux 交叉打包：rcedit / signtool 需要 wine，沙箱里没有会直接 fail。
   # 关掉 exe 资源编辑与内置签名，签名改由打包后用 osslsigncode 显式完成（可校验）。
   signAndEditExecutable: false

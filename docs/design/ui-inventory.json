@@ -1,0 +1,628 @@
+{
+  "controls": [
+    {
+      "id": "general.autoStart",
+      "label": "开机自启动",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.closeToTray",
+      "label": "关闭最小化到托盘",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.clearHistoryOnQuit",
+      "label": "退出时清空历史",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.dockToLine",
+      "label": "停靠为细线",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.dockAutoHide",
+      "label": "细线自动隐藏",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.ballAlwaysVisible",
+      "label": "始终显示悬浮球",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.liveShowInTaskbar",
+      "label": "实况窗显示在任务栏",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.labDefaultExperiment",
+      "label": "内置兜底实验",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.labAutoAi",
+      "label": "点球时按屏幕题目自动生成实验",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.openLab",
+      "label": "打开 3D 可互动实验台",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.runPriority",
+      "label": "运行优先级",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.communityFirst",
+      "label": "解题时优先从社区获得",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.shareQuestionSamples",
+      "label": "同意上传题目样本",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.telemetryOptIn",
+      "label": "匿名用户信息收集",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "general.communityWithdraw",
+      "label": "我的社区贡献",
+      "group": "general",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.lead",
+      "label": "改写确认口径（随静默设置变化）",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.setAll",
+      "label": "九科一起设",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.chinese",
+      "label": "语文",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.math",
+      "label": "数学",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.english",
+      "label": "英语",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.physics",
+      "label": "物理",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.chemistry",
+      "label": "化学",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.biology",
+      "label": "生物",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.politics",
+      "label": "政治",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.history",
+      "label": "历史",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.bySubject.geography",
+      "label": "地理",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.highlight",
+      "label": "改写后给改动处加深橙色高亮",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.silent",
+      "label": "静默改写 PPT（跳过逐次确认）",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.allowWhenBallHidden",
+      "label": "球隐藏时仍可改写",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.realtime",
+      "label": "改写直接作用于原 pptx（放映锁定说明）",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "pptRewrite.receiptLog",
+      "label": "打开改写回执文件夹",
+      "group": "courseware",
+      "defaultVisible": true
+    },
+    {
+      "id": "ball.style",
+      "label": "球造型",
+      "group": "ball",
+      "defaultVisible": true
+    },
+    {
+      "id": "ball.material",
+      "label": "球体材质",
+      "group": "ball",
+      "defaultVisible": true
+    },
+    {
+      "id": "ball.size",
+      "label": "球大小",
+      "group": "ball",
+      "defaultVisible": true
+    },
+    {
+      "id": "ball.opacity",
+      "label": "不透明度",
+      "group": "ball",
+      "defaultVisible": true
+    },
+    {
+      "id": "ball.breathe",
+      "label": "呼吸动画",
+      "group": "ball",
+      "defaultVisible": true
+    },
+    {
+      "id": "hideRules.duringClass",
+      "label": "上课时自动隐藏球",
+      "group": "ball",
+      "defaultVisible": true
+    },
+    {
+      "id": "hideRules.programs",
+      "label": "运行时隐藏球的程序",
+      "group": "ball",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeMode.enabled",
+      "label": "主动模式",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "preclassConsent.enabled",
+      "label": "课前 2 分钟提醒（可取消）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "preclassConsent.askAgainNextLesson",
+      "label": "点拒绝后，下一节课继续弹",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "preclassConsent.clearMemory",
+      "label": "清除当前所有弹窗记忆",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "debugMode.enabled",
+      "label": "调试模式：无视 ClassIsland 课表，读到 PPT 就启动主动模式",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "debugMode.includeWhiteboard",
+      "label": "连同希沃白板 / 视频展台一起放宽",
+      "group": "classisland",
+      "defaultVisible": false
+    },
+    {
+      "id": "debugMode.notice",
+      "label": "调试模式已开启。当前不依赖课表：只要 PPT 在放映，主动模式就会工作。",
+      "group": "classisland",
+      "defaultVisible": false
+    },
+    {
+      "id": "activeMode.classIslandCompat",
+      "label": "classisland 兼容模式",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeMode.detectBoard",
+      "label": "检测 PPT / 希沃白板 / 视频展台",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeMode.pptAuthorized",
+      "label": "已授权修改教师 PPT",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeMode.disableDrag",
+      "label": "主动模式禁用拖动",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeMode.quietInClass",
+      "label": "上课时让悬浮球安静",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "classisland.mainSubjects",
+      "label": "主科（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.selectAll",
+      "label": "全选三源（应用到所有科目）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.chinese",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.math",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.english",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.physics",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.chemistry",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.biology",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.politics",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.history",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "activeSubjectTriggers.geography",
+      "label": "每节课触发方式（可多选）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "classisland.dir",
+      "label": "ClassIsland 目录（留空＝自动找）",
+      "group": "classisland",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.baseUrl",
+      "label": "接口地址",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.apiKey",
+      "label": "API Key",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.model",
+      "label": "模型",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.testConnection",
+      "label": "测试连接",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.temperature",
+      "label": "温度",
+      "group": "model",
+      "defaultVisible": false
+    },
+    {
+      "id": "model.translateTargetLang",
+      "label": "翻译目标语言",
+      "group": "model",
+      "defaultVisible": false
+    },
+    {
+      "id": "model.polishStyle",
+      "label": "润色风格",
+      "group": "model",
+      "defaultVisible": false
+    },
+    {
+      "id": "model.ttsEnabled",
+      "label": "启用听声",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.diagramApi",
+      "label": "图解模型",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.imageGenEnabled",
+      "label": "启用图解生成图像",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.imageGenModel",
+      "label": "图解图像模型",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.imageGenSize",
+      "label": "图像尺寸",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "model.imageGen",
+      "label": "图解（图像生成）",
+      "group": "model",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.theme",
+      "label": "页面主题",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.palette",
+      "label": "主题配色",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.highContrast",
+      "label": "高对比度模式",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.fontScale",
+      "label": "字号缩放",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.themeSchedule",
+      "label": "定时切换深浅色",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.lightStart",
+      "label": "浅色时段",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.darkStart",
+      "label": "深色时段",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "appearance.wallpaper",
+      "label": "配套壁纸",
+      "group": "appearance",
+      "defaultVisible": true
+    },
+    {
+      "id": "personal.name",
+      "label": "助手称呼",
+      "group": "personal",
+      "defaultVisible": true
+    },
+    {
+      "id": "personal.tts",
+      "label": "语音播报",
+      "group": "personal",
+      "defaultVisible": true
+    },
+    {
+      "id": "personal.ocr",
+      "label": "截图读字（模型识图）",
+      "group": "personal",
+      "defaultVisible": true
+    },
+    {
+      "id": "personal.redact",
+      "label": "敏感信息脱敏",
+      "group": "personal",
+      "defaultVisible": true
+    },
+    {
+      "id": "personal.classroomMode",
+      "label": "课堂只读模式",
+      "group": "personal",
+      "defaultVisible": true
+    },
+    {
+      "id": "shortcuts.live",
+      "label": "打开实况窗",
+      "group": "shortcuts",
+      "defaultVisible": true
+    },
+    {
+      "id": "shortcuts.screenshot",
+      "label": "截图提问",
+      "group": "shortcuts",
+      "defaultVisible": true
+    },
+    {
+      "id": "shortcuts.quickAsk",
+      "label": "快问快答",
+      "group": "shortcuts",
+      "defaultVisible": true
+    },
+    {
+      "id": "shortcuts.command",
+      "label": "命令面板",
+      "group": "shortcuts",
+      "defaultVisible": true
+    },
+    {
+      "id": "prompts.answerStyle",
+      "label": "回答风格",
+      "group": "prompts",
+      "defaultVisible": true
+    },
+    {
+      "id": "prompts.answerLength",
+      "label": "长度",
+      "group": "prompts",
+      "defaultVisible": true
+    },
+    {
+      "id": "prompts.answerTone",
+      "label": "语气",
+      "group": "prompts",
+      "defaultVisible": true
+    },
+    {
+      "id": "prompts.templateLibrary",
+      "label": "提示词模板库",
+      "group": "prompts",
+      "defaultVisible": true
+    },
+    {
+      "id": "prompts.templateName",
+      "label": "名称",
+      "group": "prompts",
+      "defaultVisible": true
+    },
+    {
+      "id": "prompts.templateContent",
+      "label": "内容",
+      "group": "prompts",
+      "defaultVisible": true
+    },
+    {
+      "id": "prompts.gallery",
+      "label": "模板广场",
+      "group": "prompts",
+      "defaultVisible": true
+    },
+    {
+      "id": "backup.enabled",
+      "label": "启用自动备份",
+      "group": "backup",
+      "defaultVisible": true
+    },
+    {
+      "id": "backup.interval",
+      "label": "备份间隔",
+      "group": "backup",
+      "defaultVisible": true
+    },
+    {
+      "id": "backup.keep",
+      "label": "保留份数",
+      "group": "backup",
+      "defaultVisible": true
+    },
+    {
+      "id": "backup.restore",
+      "label": "恢复历史备份",
+      "group": "backup",
+      "defaultVisible": true
+    },
+    {
+      "id": "about.dataDir",
+      "label": "数据目录",
+      "group": "about",
+      "defaultVisible": true
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+[Unit]
+Description=AiBAR Cloud (Vbeta backend scaffold)
+After=network.target docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/aibar-cloud
+ExecStart=/opt/node-v20.12.2-linux-x64/bin/node /opt/aibar-cloud/src/server.js
+Environment=NODE_ENV=production
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=aibar-cloud
+
+[Install]
+WantedBy=multi-user.target

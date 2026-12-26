@@ -32,7 +32,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { SubjectKey } from '../../shared/types';
-import { sanitizeSvg, hasSvgAnimation, svgStepValues } from '../../shared/diagram-svg';
+import { sanitizeSvg, hasSvgAnimation, parseStepValue, svgStepValues } from '../../shared/diagram-svg';
 import {
   applyFrameVisibility,
   applyLayerFocus,
@@ -116,12 +116,21 @@ function base64ToUtf8(b64: string): string {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-/** 按当前步盘点亮分组：序号 <= 当前步的显示，其余隐藏（自带过渡，讲台上不跳变） */
+/**
+ * 按当前步盘点亮分组：序号 <= 当前步的显示，其余隐藏（自带过渡，讲台上不跳变）。
+ *
+ * fix22：步号解析改用 `parseStepValue`（与 `svgStepValues` 同一份实现）。
+ * 旧实现用 `Number(属性)` 直接比较，于是：
+ *  - `data-step="0"` → 0 ≤ 当前步 → **永远可见**（本该属于第 0 步的分组不该常亮）；
+ *  - `data-step="1.5"` → 小数与整数步号比较 → **永远点不亮**（那组内容死活不出现）。
+ * 现在无合法步号的节点按「不属于任何一步」处理：不点亮也不隐藏，保持原样。
+ */
 function applyStepVisibility(root: SVGSVGElement, current: number): void {
   const nodes = root.querySelectorAll<SVGGraphicsElement>('[data-step]');
   for (const node of Array.from(nodes)) {
-    const value = Number(node.getAttribute('data-step'));
-    const visible = Number.isFinite(value) && value <= current;
+    const value = parseStepValue(node.getAttribute('data-step'));
+    if (value == null) continue;
+    const visible = value <= current;
     node.style.setProperty('opacity', visible ? '1' : '0');
     node.style.setProperty('transition', 'opacity 240ms var(--ease, ease)');
   }

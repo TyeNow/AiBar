@@ -23,6 +23,7 @@
  */
 import { compileExpr, EXPR_FUNCTION_NAMES, FN_ALIASES } from './lab-expr';
 import type { LabParamSpec, LabSubject } from './lab-spec';
+import { snapOptionValue } from './lab-spec';
 import { COMPOSITE_KINDS, COMPOSITE_HELP, COMPOSITE_EXAMPLES, normComposite, normalizeCompositeKind } from './lab-primitives';
 
 /** 数字或表达式字符串。表达式里可用参数、状态变量、`t` 与白名单函数 */
@@ -86,19 +87,6 @@ export interface LabObjectSpec {
   kind: LabObjectKind;
   color?: string;
   opacity?: number;
-  /**
-   * Valpha-fix16：标记这个 label 是否由复合原语（polyhedron 顶点 / glyph 符号 / lattice / arc / measure）
-   * 展开生成。**只用于「反文字堆砌」验收的分母区分**，渲染层忽略此字段。
-   *
-   * 为什么需要：fix16 之前把「顶点标签 A/B/C/D、符号阵列 ×/⊙、弧长 θ」这些**结构标注**和
-   * 模型手写的「L0…L20 / 截面△EFG」都算进同一个 label 上限，结果合法的多面体顶点标注
-   * （真机数学题 11 个顶点标签）被当成文字堆砌整份打回。这两个本质不同：
-   *  · 原语生成的标签是几何的一部分（点出顶点、标出方向）——该鼓励；
-   *  · 模型手写的成片 label 才是真机截图里「给几个文字」的元凶——该限制。
-   * 于是给原语生成的 label 打 `gen:true`，验收时只数**手动** label（不含 gen），
-   * 手写标签上限仍卡在 8，原语结构标签不再误伤。
-   */
-  gen?: boolean;
   /** 位置（可随参数 / 状态变化） */
   at?: Vec3Like;
   /** 欧拉角，单位度 */
@@ -151,6 +139,25 @@ export interface LabReadoutSpec {
 
 /** 把模型常写的 `COND ? "文字A" : "文字B"` 解析成定性读数；不是这种形式返回 null。 */
 type TextReadout = { when: string; yes: string; no: string };
+
+/**
+ * fix23：判断一段「不是数值表达式」的字符串，到底是**结论**还是**写坏的表达式**。
+ *
+ * 只认三类结论：
+ *   ① 含中文（「垂直纸面向里」「切线斜率为 ±1/3」这类文字答案）；
+ *   ② 含等号（数学方程 / 公式本身就是老师要展示的结论）；
+ *   ③ 逗号分隔的数字/分数列表（选择题选项，如 `-3,3,-1/3,1/3`）。
+ * 其余一律当作「模型把公式写坏了」丢弃 —— 典型如 `sin(`、`2*`、`sqrt(`。
+ * 这条边界很重要：把写坏的表达式当结论显示出来，老师看到的是一行乱码。
+ */
+function looksLikeConclusionText(expr: string): boolean {
+  const s = String(expr ?? '').trim();
+  if (!s || s.length > 120) return false;
+  if (/[\u4e00-\u9fff]/.test(s)) return true;
+  if (s.includes('=')) return true;
+  if (s.includes(',') && /^[\d\s,./+\-]+$/.test(s)) return true;
+  return false;
+}
 
 function parseTextReadout(expr: string): TextReadout | null {
   const m = /^\s*(.+?)\s*\?\s*"([^"]{0,40})"\s*:\s*"([^"]{0,40})"\s*$/.exec(expr);
@@ -325,9 +332,6 @@ function normObject(raw: unknown, idx: number): NormObjectResult {
   // 只收字符串表达式（cond 模式编译，见下方表达式全量校验），非法值忽略该条件而不是丢物体。
   const when =
     typeof o.when === 'string' && o.when.trim() && o.when.length <= 200 ? o.when.trim() : undefined;
-  // Valpha-fix16：复合原语展开出的 label 带 gen:true，这里原样透传给 spec（渲染层忽略），
-  // 让「反文字堆砌」验收能区分「原语生成的结构标注」与「模型手写的成片文字」。
-  const gen = typeof o.gen === 'boolean' ? o.gen : undefined;
   const base: LabObjectSpec = {
     kind: normKind,
     color: asColor(o.color, '#9fd2ff'),
@@ -335,7 +339,6 @@ function normObject(raw: unknown, idx: number): NormObjectResult {
     ...(at ? { at } : {}),
     ...(rot ? { rot } : {}),
     ...(when ? { when } : {}),
-    ...(gen ? { gen } : {}),
   };
   switch (normKind) {
     case 'box':
@@ -356,7 +359,18 @@ function normObject(raw: unknown, idx: number): NormObjectResult {
       return { ...base, r, h };
     }
     case 'line': {
-      const pts = o.points;
+      /**
+       * fix23（线上实测）：模型极自然地写 `{kind:'line', from:[...], to:[...]}` ——
+       * 和 `arrow` 完全对称。旧实现只认 `points`，于是这根线被**整根静默丢弃**，
+       * 场景实体数凭空少一个，再被 requireRich 打回重做。单摆那份真实场景就是这么废的。
+       * 现在把 from/to 归一成两点线段；`points` 写法照旧优先，行为完全不变。
+       */
+      let pts = o.points;
+      if (!Array.isArray(pts) && o.from !== undefined && o.to !== undefined) {
+        const from = asVec3(o.from);
+        const to = asVec3(o.to);
+        if (from && to) pts = [from, to];
+      }
       if (!Array.isArray(pts) || pts.length < 2) return { drop: true, reason: `objects[${idx}].points 至少 2 个点，已忽略` };
       const points: Vec3Like[] = [];
       for (const p of pts.slice(0, MAX_LINE_POINTS)) {
@@ -402,15 +416,52 @@ function normParam(raw: unknown, idx: number): LabParamSpec | string {
     Array.isArray(p.options) && p.options.length >= 2
       ? p.options.slice(0, 8).map((x) => asText(x, 12)).filter((x) => x.length > 0)
       : undefined;
+  if (options && options.length >= 2) {
+    /**
+     * Valpha-fix22：枚举参数统一到**值空间**（值 = min + 下标 × step）。
+     *
+     * 旧实现在这里把 `def` 按**下标**钳到 [0, len-1]，却把 min/max/step 留在模型给的值空间，
+     * 于是三处语义打架：
+     *  ① 内核 `Math.round(p.kind)` 取的是**下标**（内置实验约定 min=0/step=1，恰好同值）；
+     *  ② 实验台下拉框显示的文案按**下标**取；
+     *  ③ 下拉框 `<option value>` 却按**值**写。
+     * 结果：模型给的 min 不是 0 时（AI 按题生成的场景常见），老师选「向上 +y」，
+     * 画面里读到的却是另一项。
+     *
+     * 现在明确约定：**枚举参数的值永远在值空间**（AI 场景的公式里直接引用这个数值，
+     * 改成下标会把模型的公式算错）。具体做法：
+     *  - max 与选项个数对齐（选项比区间多就扩 max，少就收 max），保证每个选项都有一个合法值；
+     *  - def 吸附到最近的合法**选项值**（不是下标）。
+     *
+     * 内置实验本来就是 min=0 / step=1（下标 = 值），所以对内置实验零影响；
+     * 下标 ↔ 值的换算集中在 lab-spec.ts 的 optionIndexOf / optionValueAt，UI 与内核共用。
+     */
+    const n = options.length;
+    const alignedMax = Math.max(min + step * (n - 1), min + step);
+    // 注意：吸附必须带上 options，否则 snapOptionValue 看不到选项数，会原样返回
+    const snapped = snapOptionValue(
+      { key, label, min, max: alignedMax, step, def, options, ...(unit ? { unit } : {}) },
+      def,
+    );
+    return {
+      key,
+      label,
+      min,
+      max: alignedMax,
+      step,
+      def: snapped,
+      ...(unit ? { unit } : {}),
+      options,
+    };
+  }
   return {
     key,
     label,
     min,
     max,
     step,
-    def: options && options.length >= 2 ? clampNum(Math.round(def), 0, options.length - 1) : def,
+    def,
     ...(unit ? { unit } : {}),
-    ...(options && options.length >= 2 ? { options } : {}),
   };
 }
 
@@ -632,10 +683,26 @@ export function validateLabSceneSpec(
           numericExpr = tr.when;
           text = tr;
         } else {
-          warnings.push(
-            `readouts[${i}]「${label}」不是数值表达式，已忽略：${probe.error}；定性结论请写 "条件?\\"文字A\\":\\"文字B\\""`,
-          );
-          continue;
+          /**
+           * fix23（线上实测）：`"(x-2)^2+(y+1)^2=r^2"`、`"-3,3,-1/3,1/3"` 这类
+           * **方程 / 选项结论**本来就是老师要讲的答案，旧实现直接丢掉，
+           * 于是真实场景 2 条读数全没 → requireRich 判「读数 0 条」→ 整份打回重做。
+           * 现在把非数值但**确实是结论**的文本保留成静态文字读数：
+           * when='1' 恒真 ⇒ 每帧显示原文；不参与任何求值、不引用参数、不算计算读数。
+           * 但「sin(」这种**写坏的表达式**仍然必须丢掉 —— 它要是被当成结论显示出来，
+           * 老师看到的就是一行乱码。判据见 looksLikeConclusionText()。
+           */
+          const shown = looksLikeConclusionText(expr) ? asText(expr, 60) : '';
+          if (shown) {
+            numericExpr = '1';
+            text = { when: '1', yes: shown, no: '—' };
+            warnings.push(`readouts[${i}]「${label}」是文字结论，已作为文字读数保留（不参与计算）`);
+          } else {
+            warnings.push(
+              `readouts[${i}]「${label}」不是数值表达式，已忽略：${probe.error}；定性结论请写 "条件?\\"文字A\\":\\"文字B\\""`,
+            );
+            continue;
+          }
         }
       }
       const unit = r.unit === undefined ? undefined : asText(r.unit, 8);
@@ -744,10 +811,7 @@ export function validateLabSceneSpec(
       }
     }
     const gaps: string[] = [];
-    // Valpha-fix16：只数**手写** label（不含 gen:true 的原语结构标注）。
-    // 原语生成的顶点标签 / 符号阵列 / 弧长 θ 是几何的一部分，不该被当成「文字堆砌」误杀；
-    // 真正要限的是模型手写的成片 label（L0…L20、一堆整句说明）——上限 8 个。
-    const manualLabelCount = objects.filter((ob) => ob.kind === 'label' && !ob.gen).length;
+    const labelCount = objects.filter((ob) => ob.kind === 'label').length;
     const volumeKinds = ['box', 'sphere', 'cylinder', 'plane'];
     if (richSolids.length < 4) gaps.push(`实体只有 ${richSolids.length} 个（至少 4 个）`);
     // fix15：只有线 / 箭头 / 文字时画面是「示意图」而不是「实验」，学生看不出题目里的实体。
@@ -757,11 +821,18 @@ export function validateLabSceneSpec(
     if (usedKinds.size < 3) gaps.push(`只用了 ${usedKinds.size} 种组件（至少 3 种，如 polyhedron + arc + measure）`);
     if (readouts.length < 2) gaps.push(`读数只有 ${readouts.length} 条（至少 2 条）`);
     if (!referencesParam) gaps.push('读数表达式没有引用任何题目参数（不能写常数冒充计算）');
-    // Valpha-fix16：手写文字标签上限 8 个（不含原语生成的顶点/符号标注）。
-    // 真机截图里「给几个文字」的元凶就是模型手写的一大片 label，这条专门治它；
-    // 原语结构标注（A/B/C/D、×/⊙ 阵列、θ、a）走 gen:true 豁免，鼓励用几何说话。
-    if (manualLabelCount > 8) {
-      gaps.push(`手写文字标签 ${manualLabelCount} 个过多（应 ≤ 8 个）；顶点/方向请用 polyhedron 顶点标注与 glyph ×/⊙ 阵列表达，label 只标最关键的物理量符号`);
+    // fix15：真机物理题 41 个物体里 21 个是 label，画面成了「一堆文字糊在原点」。
+    // 文字只能解释几何，不能替代几何 —— 这是「具象化」的可判定下界。
+    // fix23：**不再因为多几个文字标签就整份打回模型重做**。这只是排版问题，
+    // 本地裁掉多余 label 即可；线上实测单摆那份场景就是「label 5 个压过 3 个实体」
+    // 被拒，老师白等了一整轮视觉模型调用。裁剪只动文字，不动任何题目几何。
+    if (labelCount > richSolids.length * 1.5) {
+      const keep = Math.max(1, Math.floor(richSolids.length * 1.5));
+      let seenLabel = 0;
+      const trimmed = objects.filter((ob) => ob.kind !== 'label' || ++seenLabel <= keep);
+      const removed = objects.length - trimmed.length;
+      objects.splice(0, objects.length, ...trimmed);
+      if (removed > 0) warnings.push(`已自动收起 ${removed} 个多余文字标签，让几何露出来`);
     }
     if (gaps.length > 0) {
       return {
@@ -1157,12 +1228,8 @@ export function buildSceneSystemPrompt(): string {
     '2. 至少 3 种不同的 kind（跨学科中立组件任选，见下表）。',
     '3. 至少 2 条 readouts，且其中至少一条表达式必须引用 params 里的题目参数——不许写常数冒充计算。',
     '4. title / brief / principle / hint 必须写这道屏幕上的题，不许写通用说明书。',
-    '5. 画面以**实体几何**为主：至少 1 个体/面类物体（sphere / cylinder / box / plane / polyhedron 实体），',
-    '   **线框 / 骨架 / 场区必须用有体积的实体画出来**，不要用「line 描边 + 一堆 label」冒充实验：',
-    '   电线/杆/键用 cylinder、原子/质点用 sphere、磁场/电场区域用半透明 plane、分子/多面体用 polyhedron 的 balls 或 lattice；',
-    '   方向场用 glyph（× / ⊙ 阵列）而不是写一句「磁场方向如图」。',
-    '   label 是稀有资源：整份不超过 8 个，且只标最关键的物理量符号（如 B、θ、a、r），',
-    '   绝不用 label 写完整句子、绝不把结构全堆成文字。文字只能解释几何，不能替代几何。',
+    '5. 画面以**实体几何**为主：至少 1 个体/面类物体（sphere / cylinder / box / plane），',
+    '   label 只留 4~6 个关键标注、数量不得超过实体数；文字标签不能替代几何。',
     '6. 坐标必须让题目的关键结构在画面上分得开（见下面「示意单位」，这是最容易画糊的一条）。',
     '',
     '只输出一个 JSON 对象，除此之外不要任何文字、不要思考过程：',
@@ -1264,23 +1331,6 @@ export function buildSceneSystemPrompt(): string {
     '"motion":{"state":["s","v"],"init":[0,0],"derivs":["v","9.8*max(0,sin(theta*pi/180)-mu*cos(theta*pi/180))"],"stop":"s>6.6"},',
     '"readouts":[{"label":"加速度","expr":"9.8*max(0,sin(theta*pi/180)-mu*cos(theta*pi/180))","unit":"m/s²"},',
     '{"label":"位移","expr":"s","unit":"m"},{"label":"速度","expr":"v","unit":"m/s"}]}',
-    '',
-    '完整示例（正方形线框在倾斜匀强磁场中的磁通量；注意要点：场区是半透明 plane、线框是 polyhedron 实体、',
-    '方向用 glyph 的 × 阵列而不是写文字、整份只标 B / θ / a 三个符号，读数真算 Φ=B·S·cosθ）：',
-    '{"title":"正方形线框的磁通量","subject":"physics","brief":"边长 a 的正方形线框放在与磁场夹角 θ 的匀强磁场 B 中，求磁通量",',
-    '"principle":"Φ = B·S·cosθ，S=a²","hint":"拖动 θ 看磁通量怎么变","params":[',
-    '{"key":"a","label":"边长 a","min":0.5,"max":2,"step":0.1,"def":1,"unit":"m"},',
-    '{"key":"B","label":"磁感应强度 B","min":0.001,"max":0.1,"step":0.001,"def":0.04,"unit":"T"},',
-    '{"key":"theta","label":"夹角 θ","min":0,"max":90,"step":1,"def":45,"unit":"°"}],',
-    '"objects":[',
-    '{"kind":"plane","size":[4,4,0.05],"at":[0,0,0],"rot":[0,"theta",0],"color":"#2a5cff","opacity":0.12},',
-    '{"kind":"polyhedron","verts":[[0,0,0],[0,"a",0],[0,"a","a"],[0,0,"a"]],"edges":[[0,1],[1,2],[2,3],[3,0]],"faces":[[0,1,2,3]],"faceOpacity":0.18,"at":[0,0,0],"rot":[0,"theta",0],"color":"#ffd166"},',
-    '{"kind":"glyph","at":[0,0,0],"u":[0,1,0],"v":[0,0,1],"nu":3,"nv":3,"symbol":"×","color":"#7fdcff"},',
-    '{"kind":"arrow","from":[0,0,0],"to":["-2*sin(theta*pi/180)","2*cos(theta*pi/180)",0],"color":"#ff7a90"},',
-    '{"kind":"arc","at":[0,0,0],"r":1,"a0":0,"a1":"theta","color":"#9fe08a","label":"θ"},',
-    '{"kind":"label","text":"B","at":["-1.4","1.4",0],"color":"#7fdcff"},',
-    '{"kind":"label","text":"a","at":[0,"a/2","0"],"color":"#ffd166"}],',
-    '"readouts":[{"label":"面积 S","expr":"a*a","unit":"m²"},{"label":"磁通量 Φ","expr":"B*a*a*cos(theta*pi/180)","unit":"Wb"}]}',
   ].join('\n');
 }
 

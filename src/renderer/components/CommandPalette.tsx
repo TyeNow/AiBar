@@ -11,6 +11,8 @@
  * 动作映射（与 WindowCommand / AiBarApi 契约一致）：
  * - 新建会话 → window.command({cmd:'new-session'})
  * - 打开历史 → show-live + ui-store.openHistory
+ * - 课堂纪要 → show-live + ui-store.closePanel + teaching-store.openPanel('minutes')
+ *     （Vbeta：实况窗「课堂」chip 删除后，教学面板改由命令面板直达）
  * - 打开设置 → window.command({cmd:'show-settings'})
  * - 切换主题 → settings.set({theme})（无 toggle-theme 命令，直接落盘）
  * - 更换模型 → 二级菜单：提供商 → 模型，落盘 baseUrl+model
@@ -24,10 +26,11 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { IPC, type QuickAction } from '../../shared/types';
-import { PROVIDER_PRESETS, findProviderPreset } from '../../shared/providers';
+import { PROVIDER_PRESETS, findProviderPreset, sameOrigin } from '../../shared/providers';
 import { useSessionStore } from '../stores/session-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useUiStore } from '../stores/ui-store';
+import { useTeachingStore } from '../teaching/teaching-store';
 /**
  * 命令清单、模糊检索与反馈话术已抽成纯函数（渲染层测试补强），
  * 组件只负责「怎么画」与真正的副作用调用。
@@ -125,6 +128,17 @@ export function CommandPalette(): JSX.Element {
   const [modelProvider, setModelProvider] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
+  /**
+   * fix22：订阅当前模型。
+   *
+   * 旧实现只在 useMemo 里用 `useSettingsStore.getState().settings?.model` 取一次快照，
+   * 而 useMemo 的依赖里没有 settings —— 于是面板开着的时候，外部（在设置页换了模型）
+   * 改动的模型名不会反映到「当前模型 ✓」的标记上：勾选仍指着旧模型。
+   * 老师据此又点一次旧模型，就等于把刚换好的设置又改回去。
+   *
+   * 改成订阅式：模型一变，列表立刻重算，勾选始终指向真值。
+   */
+  const currentModel = useSettingsStore((s) => s.settings?.model);
 
   // 订阅主进程广播的命令面板开关事件（每次事件翻转开合）
   useEffect(() => window.aibar.window.on(IPC.COMMAND_PALETTE, () => setOpen((o) => !o)), []);
@@ -176,6 +190,7 @@ export function CommandPalette(): JSX.Element {
         'export-session': <IconDownload size={16} />,
         'new-session': <IconNew size={16} />,
         history: <IconRecent size={16} />,
+        'class-minutes': <IconRecent size={16} />,
         settings: <IconSettings size={16} />,
         theme: <IconSettings size={16} />,
         model: <IconQuote size={16} />,
@@ -232,7 +247,8 @@ export function CommandPalette(): JSX.Element {
           const s = useSettingsStore.getState().settings;
           if (!s) return;
           const next = s.theme === 'dark' ? 'light' : 'dark';
-          void useSettingsStore.getState().set({ theme: next });
+          // fix22：课堂只读模式下 set 会抛错（拦截后必须让调用方知道），这里吞掉避免 unhandled rejection
+          void useSettingsStore.getState().set({ theme: next }).catch(() => undefined);
         },
         model: () => {
           setMode('model');
@@ -281,6 +297,12 @@ export function CommandPalette(): JSX.Element {
               if (toast) await window.aibar.app.toast(toast);
             }
           })();
+        },
+        'class-minutes': () => {
+          // 教学面板与「待读堆 / 时间轴」共用 .tp-root，先收互斥浮层再开，避免两张叠在一起。
+          useUiStore.getState().closePanel();
+          void window.aibar.window.command({ cmd: 'show-live' });
+          useTeachingStore.getState().openPanel('minutes');
         },
         onboarding: () => {
           void window.aibar.window.command({ cmd: 'show-live' });
@@ -332,7 +354,7 @@ export function CommandPalette(): JSX.Element {
     if (mode === 'models') {
       const prov = modelProvider ? findProviderPreset(modelProvider) : undefined;
       const models = prov?.models ?? [];
-      const cur = useSettingsStore.getState().settings?.model;
+      const cur = currentModel;
       return buildModelItems(models, query, cur).map((it) => ({
         id: it.id,
         label: it.label,
@@ -340,14 +362,35 @@ export function CommandPalette(): JSX.Element {
         icon: it.current ? <IconCheck size={16} /> : <IconQuote size={16} />,
         current: it.current,
         run: () => {
-          if (prov) void useSettingsStore.getState().set({ baseUrl: prov.baseUrl, model: it.label });
+          /**
+           * fix22：换模型时若**换了服务商**（地址不同源），一并清空 API Key。
+           * 否则旧服务商的 Key 会被发到新服务商的地址上（401 + Key 泄露）。
+           * 同一服务商内部换模型（DeepSeek 的 deepseek-chat → deepseek-reasoner）不动 Key。
+           */
+          const st = useSettingsStore.getState();
+          const cur = st.settings;
+          const crossOrigin = Boolean(prov && cur && !sameOrigin(prov.baseUrl, cur.baseUrl));
+          const patch = prov
+            ? { baseUrl: prov.baseUrl, model: it.label, ...(crossOrigin ? { apiKey: '' } : {}) }
+            : { model: it.label };
+          // fix22：课堂只读拦截会抛错，这里吞掉避免 unhandled rejection
+          void st.set(patch).catch(() => undefined);
+          if (crossOrigin) {
+            void window.aibar.app.toast({
+              id: `cmd-model-key-cleared-${Date.now()}`,
+              kind: 'info',
+              title: '已切换服务商',
+              message: 'API Key 已清空（两家服务商的 Key 不通用），请到设置里填写新服务商的 Key。',
+              durationMs: 4000,
+            });
+          }
           setOpen(false);
         },
       }));
     }
     // 根级命令：按 label + 关键词做模糊过滤（检索口径与纯函数一致）
     return filterCommands(rootCommands, query);
-  }, [query, mode, modelProvider, rootCommands]);
+  }, [query, mode, modelProvider, rootCommands, currentModel]);
 
   useEffect(() => {
     setActive(0);

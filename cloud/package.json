@@ -1,0 +1,20 @@
+{
+  "name": "aibar-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AiBAR Vbeta 云端底座 —— 多租户账号 / Gitee OAuth / 配置同步地基",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.1",
+    "dotenv": "^16.4.5",
+    "fastify": "^4.28.1",
+    "mysql2": "^3.11.0"
+  }
+}

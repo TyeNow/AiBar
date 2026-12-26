@@ -17,6 +17,15 @@
   --lab-blue: #6aa9ff;
   --lab-amber: #ffc46b;
   --lab-rose: #ff7a90;
+  /* fix21 · 把原先散在规则里的字面量收进变量区：改主题时只改这一处，
+     不用再满文件找那串 #8ce99a / #d6e4fa。语义名与用途一一对应。 */
+  --lab-green: #8ce99a;          /* 生物学科标签底色 */
+  --lab-label: #d6e4fa;          /* 参数名等次级标题文字 */
+  --lab-label-dim: #6d84a6;       /* 参数量程等最弱文字 */
+  --lab-body: #cbd9ef;            /* 原理正文 */
+  --lab-on-accent: #cfe1ff;       /* 选中态 chip 的文字色 */
+  --lab-hover: #1e3050;           /* 按钮悬停底 */
+  --lab-scroll: #2b3f5e;          /* 滚动条滑块 */
   width: 100%;
   height: 100vh;
   display: flex;
@@ -67,7 +76,7 @@
 }
 .lab-subject-physics { background: var(--lab-blue); }
 .lab-subject-chemistry { background: var(--lab-amber); }
-.lab-subject-biology { background: #8ce99a; }
+.lab-subject-biology { background: var(--lab-green); }
 .lab-source {
   flex: 0 0 auto;
   padding: 2px 8px;
@@ -90,7 +99,7 @@
   transition: background 0.15s, border-color 0.15s;
   font-family: inherit;
 }
-.lab-btn:hover:not(:disabled) { background: #1e3050; border-color: var(--lab-blue); }
+.lab-btn:hover:not(:disabled) { background: var(--lab-hover); border-color: var(--lab-blue); }
 .lab-btn:disabled { opacity: 0.55; cursor: wait; }
 .lab-btn-ai { border-color: rgba(79, 209, 197, 0.55); color: var(--lab-cyan); }
 .lab-chip {
@@ -104,7 +113,7 @@
   font-family: inherit;
 }
 .lab-chip:hover { color: var(--lab-text); border-color: var(--lab-blue); }
-.lab-chip.is-on { background: rgba(106, 169, 255, 0.18); border-color: var(--lab-blue); color: #cfe1ff; }
+.lab-chip.is-on { background: rgba(106, 169, 255, 0.18); border-color: var(--lab-blue); color: var(--lab-on-accent); }
 
 /* ---------- 说明条 ---------- */
 .lab-note {
@@ -139,7 +148,7 @@
 .lab-list { border-right: 1px solid var(--lab-border); padding: 10px 8px; }
 .lab-params { border-left: 1px solid var(--lab-border); padding: 12px 12px 20px; }
 .lab-list::-webkit-scrollbar, .lab-params::-webkit-scrollbar { width: 7px; }
-.lab-list::-webkit-scrollbar-thumb, .lab-params::-webkit-scrollbar-thumb { background: #2b3f5e; border-radius: 4px; }
+.lab-list::-webkit-scrollbar-thumb, .lab-params::-webkit-scrollbar-thumb { background: var(--lab-scroll); border-radius: 4px; }
 .lab-list-title { font-size: 10.5px; color: var(--lab-muted); padding: 2px 6px 8px; letter-spacing: 0.4px; }
 .lab-group { margin-bottom: 10px; }
 .lab-group-label {
@@ -203,6 +212,31 @@
   pointer-events: none;
   text-shadow: 0 1px 3px #000;
 }
+/* fix22：快捷键提示单独一行（键盘操作是新增能力，得让人看得见） */
+.lab-hint-keys {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  color: rgba(160, 180, 210, 0.6);
+}
+
+/* fix22：参数区标题行 + 「恢复默认参数」按钮 */
+.lab-params-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.lab-params-head .lab-params-title { margin-bottom: 0; }
+.lab-btn-mini {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  border-radius: 5px;
+  color: var(--lab-muted);
+}
+.lab-btn-mini:hover:not(:disabled) { color: var(--lab-text); }
+.lab-btn-mini:disabled { opacity: 0.4; cursor: default; }
 .lab-error {
   position: absolute;
   inset: 0;
@@ -220,25 +254,60 @@
 .lab-error-hint { font-size: 11px !important; color: var(--lab-muted) !important; }
 
 /* ---------- 工具条（窄窗自动换行，不裁按钮）---------- */
+/* fix21 · 工具栏改为两行分组。
+   原来是一条平铺的长 flex（播放/单步/复位 | 速度 | 视角 | 网格 | 自动旋转 | 截图），
+   在 520 宽的实验台里挤成两行、按钮被压得很小，而且「速度」「视角」只是两个飘着的字，
+   读者要自己猜哪几个按钮属于哪一组。
+   现在：上排 = 播放控制（播放/单步/复位 + 右侧截图），下排 = 速度 / 视角 / 显示三组，
+   每组前有小标题。按钮一个没少、行为一个没变。 */
 .lab-toolbar {
   flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 9px;
+  border-top: 1px solid var(--lab-border);
+  background: var(--lab-panel);
+}
+.lab-tool-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  padding: 7px 10px;
-  border-top: 1px solid var(--lab-border);
-  background: var(--lab-panel);
+  min-width: 0;
 }
-.lab-tool-sep { width: 1px; height: 16px; background: var(--lab-border); margin: 0 3px; }
-.lab-tool-label { font-size: 10.5px; color: var(--lab-muted); margin-right: 2px; }
+/* 分组小标题：字距拉开 + 弱化，让「速度 / 视角 / 显示」一眼可辨 */
+.lab-tool-label {
+  font-size: 10px;
+  letter-spacing: .1em;
+  color: var(--lab-muted);
+  /* 标签与组内第一个按钮之间要留够空隙：截图里「播放 ⏸ 暂停」几乎黏在一起，
+     标签像是按钮文字的一部分，读起来别扭。 */
+  margin-right: 7px;
+  padding-right: 7px;
+  border-right: 1px solid var(--lab-border);
+  flex: none;
+}
+.lab-tool-sep { width: 1px; height: 14px; background: var(--lab-border); margin: 0 4px; flex: none; }
+/* 上排右侧的弹性占位，把「保存截图」推到最右 */
+.lab-tool-spacer { flex: 1 1 auto; min-width: 8px; }
+/* 播放按钮是这一排里最常按的，给它一点主色权重 */
+.lab-btn-primary {
+  border-color: var(--lab-cyan);
+  color: var(--lab-cyan);
+  background: rgba(79, 209, 197, 0.1);
+}
+.lab-btn-primary:hover:not(:disabled) {
+  background: rgba(79, 209, 197, 0.18);
+  border-color: var(--lab-cyan);
+}
 
 /* ---------- 参数区 ---------- */
 .lab-params-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; letter-spacing: 0.5px; }
 .lab-brief { font-size: 11px; line-height: 1.65; color: var(--lab-muted); margin: 0 0 12px; }
 .lab-param { margin-bottom: 13px; }
 .lab-param-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 5px; }
-.lab-param-head label { font-size: 11.5px; color: #d6e4fa; }
+.lab-param-head label { font-size: 11.5px; color: var(--lab-label); }
 .lab-param-value { font-size: 11px; color: var(--lab-amber); font-variant-numeric: tabular-nums; }
 .lab-range { width: 100%; height: 4px; accent-color: var(--lab-cyan); cursor: pointer; }
 .lab-select {
@@ -251,7 +320,7 @@
   font-size: 11px;
   font-family: inherit;
 }
-.lab-param-range { font-size: 9.5px; color: #6d84a6; margin-top: 3px; }
+.lab-param-range { font-size: 9.5px; color: var(--lab-label-dim); margin-top: 3px; }
 .lab-principle, .lab-teach {
   margin-top: 10px;
   padding: 9px 10px;
@@ -262,7 +331,7 @@
 .lab-teach { border-left-color: var(--lab-amber); }
 .lab-principle-label { font-size: 10px; color: var(--lab-cyan); letter-spacing: 0.6px; margin-bottom: 4px; }
 .lab-teach .lab-principle-label { color: var(--lab-amber); }
-.lab-principle-text { font-size: 10.8px; line-height: 1.6; color: #cbd9ef; word-break: break-word; }
+.lab-principle-text { font-size: 10.8px; line-height: 1.6; color: var(--lab-body); word-break: break-word; }
 .lab-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 10px; color: var(--lab-muted); }
 .lab-legend span { display: flex; align-items: center; gap: 4px; }
 .lab-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
@@ -399,7 +468,10 @@
     max-height: 84px;
     display: flex;
     gap: 6px;
-    padding: 8px 10px;
+    /* 末项不要紧贴右边缘：横向滚动时最后一张卡被切一半看着像渲染坏了，
+       给右侧留出一张卡宽度的余量，让「还能往右滑」这件事看得出来。 */
+    padding: 8px 10px 8px 10px;
+    scroll-padding-right: 10px;
     overflow-x: auto;
     overflow-y: hidden;
     border-right: none;
@@ -428,9 +500,17 @@
   .lab-toast { max-width: 88%; bottom: 14px; }
 }
 
-/* 更窄（380 附近）：把工具条的标签字也收掉，只留按钮 */
+/* 更窄（380 附近）：标签保留但压到最小 —— fix21 重排后标签是「分组依据」，
+   全部隐藏会让速度/视角/显示三组又混成一堆，失去分组意义。
+   改成保留一个字的宽度（纵向排列两个字）+ 去掉右边界线。 */
 @media (max-width: 430px) {
-  .lab-tool-label { display: none; }
+  .lab-tool-label {
+    display: inline-block;
+    writing-mode: vertical-rl;
+    letter-spacing: .06em;
+    margin-right: 4px;
+    padding-right: 4px;
+  }
   .lab-hud { width: 132px; font-size: 10px; }
   .lab-btn { padding: 5px 8px; font-size: 11px; }
 }

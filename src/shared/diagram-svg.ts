@@ -193,14 +193,42 @@ export function hasSvgAnimation(svg: string): boolean {
 }
 
 /**
+ * 解析一个 `data-step` / `data-frame` 的步序号。
+ *
+ * fix22：**唯一实现**（原先有三套口径在打架）。
+ *
+ * 旧实现：
+ *  - `svgStepValues`（源码口径）：正则只认正整数 → `data-step="1.5"` 得到 1、`"0"` 被丢掉；
+ *  - `applyStepVisibility`（DOM 口径）：`Number(属性)` 不过滤 0、不四舍五入
+ *    → `data-step="0"` 变成「序号 0 ≤ 当前步」，**永远可见**；
+ *    → `data-step="1.5"` 是小数，与整数步号比较永远为 false，**永远点不亮**。
+ *
+ * 结果：模型给出的 SVG 里只要出现这两种写法，就会有一组内容「死活不出现」——
+ * 老师看到某块内容永远不出来，以为程序坏了。
+ *
+ * 现在统一成一条规则：**步序号必须是 ≥ 1 的整数**，其余一律视为「无步号」
+ * （返回 null，调用方按「不属于任何一步」处理，既不点亮也不隐藏）。
+ *
+ * @returns 合法步序号（≥1 的整数）；不合法时返回 null
+ */
+export function parseStepValue(raw: string | null | undefined): number | null {
+  if (raw == null) return null;
+  const s = String(raw).trim();
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  if (!Number.isInteger(n) || n < 1) return null;
+  return n;
+}
+
+/**
  * 分步演示的步骤序号集合（升序、去重）。
  * 约定：模型把每个演示步骤包进 `<g data-step="k">`，界面据此按步点亮。
  */
 export function svgStepValues(svg: string): number[] {
   const found = new Set<number>();
-  for (const m of svg.matchAll(/\sdata-step\s*=\s*["']?([0-9]+)["']?/gi)) {
-    const n = Number(m[1]);
-    if (Number.isFinite(n) && n > 0) found.add(Math.round(n));
+  for (const m of svg.matchAll(/\sdata-step\s*=\s*["']?([^"'\s>]+)["']?/gi)) {
+    const n = parseStepValue(m[1]);
+    if (n != null) found.add(n);
   }
   return [...found].sort((a, b) => a - b);
 }

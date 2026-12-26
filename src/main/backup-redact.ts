@@ -35,10 +35,11 @@ function hasOwn(target: Record<string, unknown>, key: string): boolean {
 }
 
 /**
- * 需要打码的嵌套分组：视觉模型、语音识别。
+ * 需要打码的嵌套分组：视觉模型、语音识别、图解模型、图像生成。
  * 语言模型的 Key 在 settings 顶层，单独处理（见 redactBackupSecrets）。
+ * Vbeta 另加 cloud.token：云端会话 JWT 同样不能随备份流出去。
  */
-const SECRET_GROUPS = ['visionApi', 'voiceRecognition'] as const;
+const SECRET_GROUPS = ['visionApi', 'voiceRecognition', 'diagramApi', 'imageGen'] as const;
 
 /**
  * 清空备份 payload 里的三处模型 API Key，其余内容一字不改。
@@ -72,6 +73,12 @@ export function redactBackupSecrets<T>(payload: T): T {
     if (!isRecord(sub)) continue;
     if (!hasOwn(sub, 'apiKey')) continue;
     nextSettings[group] = { ...sub, apiKey: '' };
+  }
+
+  // Vbeta：云端会话令牌（JWT）必须打码，否则别人拿备份就能冒充老师调网关。
+  // 后台下发的 config 是只读配置、不含密钥，原样保留（恢复后仍能看到模型目录）。
+  if (isRecord(nextSettings.cloud) && hasOwn(nextSettings.cloud, 'token')) {
+    nextSettings.cloud = { ...nextSettings.cloud, token: '' };
   }
 
   return { ...root, settings: nextSettings } as unknown as T;

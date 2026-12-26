@@ -43,8 +43,9 @@ function byId(id) {
   return hit;
 }
 
-test('命令清单：16 条、id 唯一、顺序固定', () => {
-  assert.equal(ROOT_COMMANDS.length, 16);
+test('命令清单：17 条、id 唯一、顺序固定', () => {
+  // Vbeta / #66：实况窗「课堂」chip 删除后，新增 class-minutes 作为教学面板的直达入口
+  assert.equal(ROOT_COMMANDS.length, 17);
   const ids = ROOT_COMMANDS.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length, 'id 不能重复');
   assert.equal(ids[0], 'quiz');
@@ -52,6 +53,18 @@ test('命令清单：16 条、id 唯一、顺序固定', () => {
   assert.ok(ids.includes('quote'));
   assert.ok(ids.includes('export'));
   assert.ok(ids.includes('import'));
+  assert.ok(ids.includes('class-minutes'), '课堂纪要必须仍能从命令面板直达');
+});
+
+test('课堂纪要：搜「课堂 / 课后 / 本节课」都能找到', () => {
+  const c = byId('class-minutes');
+  assert.equal(c.label, '课堂纪要');
+  for (const k of ['课堂', '纪要', '课后', '本节课', '总结']) {
+    assert.ok(c.keywords.includes(k), `课堂纪要缺关键词「${k}」`);
+  }
+  assert.ok(filterCommands(ROOT_COMMANDS, '课堂纪要').some((x) => x.id === 'class-minutes'));
+  assert.ok(filterCommands(ROOT_COMMANDS, '课后').some((x) => x.id === 'class-minutes'));
+  assert.ok(filterCommands(ROOT_COMMANDS, '本节课').some((x) => x.id === 'class-minutes'));
 });
 
 test('命令清单：每条都带关键词（否则用户没法检索到它）', () => {

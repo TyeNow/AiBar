@@ -1,0 +1,169 @@
+classDiagram
+    direction LR
+    class Attachment {
+        +string id
+        +AttachmentKind kind
+        +string name
+        +string path
+        +number size
+        +number width
+        +number height
+        +string sourceApp
+        +number createdAt
+    }
+    class QuoteRef {
+        +string text
+        +string sourceApp
+        +Scene scene
+        +QuoteVia via
+    }
+    class Message {
+        +string id
+        +MessageRole role
+        +string content
+        +boolean streaming
+        +string error
+        +QuoteRef quote
+        +string[] attachments
+        +Scene scene
+        +QuickAction action
+        +number createdAt
+    }
+    class Session {
+        +string id
+        +string title
+        +boolean pinned
+        +Scene lockedScene
+        +Message[] messages
+        +number createdAt
+        +number updatedAt
+    }
+    class SessionSummary {
+        +string id
+        +string title
+        +boolean pinned
+        +number messageCount
+        +number createdAt
+        +number updatedAt
+    }
+    class Settings {
+        +boolean autoStart
+        +boolean closeToTray
+        +boolean clearHistoryOnQuit
+        +boolean selectionWatch
+        +boolean dockToLine
+        +boolean dockAutoHide
+        +Shortcuts shortcuts
+        +AiMode aiMode
+        +string baseUrl
+        +string apiKey
+        +string model
+        +number temperature
+        +string translateTargetLang
+        +string polishStyle
+        +ThemeMode theme
+        +Accent accent
+        +BallStyle ballStyle
+    }
+    class AppState {
+        +string activeSessionId
+        +boolean onboarded
+        +Record~string,BallPlacement~ ballPositions
+        +Record~string,Rect~ liveBounds
+    }
+    class BallPlacement {
+        +number x
+        +number y
+        +Edge edge
+    }
+    class RouteResult {
+        +Scene scene
+        +number confidence
+        +string reason
+    }
+    class StoreService {
+        +getSettings() Settings
+        +setSettings(patch) Settings
+        +listSessions() SessionSummary[]
+        +getSession(id) Session
+        +createSession(title) Session
+        +renameSession(id,title) Session
+        +removeSession(id) void
+        +restoreSession(id) Session
+        +setActiveSession(id) void
+        +appendMessage(sessionId,msg) Message
+        +updateMessage(sessionId,msgId,patch) void
+        +saveAttachment(name,size,bytes) Attachment
+        +readFileDataUrl(path) string
+        +exportSessionMd(id) string
+        +getAppState() AppState
+        +patchAppState(patch) void
+    }
+    class WindowManager {
+        +create(role) BrowserWindow
+        +showBall() void
+        +dockBall(edge,placement) void
+        +undockBall() void
+        +showMinibar(near) void
+        +hideMinibar() void
+        +showLive() void
+        +closeLive() void
+        +showSettings() void
+        +startScreenshot() void
+        +cancelScreenshot() void
+        +finishScreenshot(displayId,rect) Attachment
+        +showBubble(text,x,y) void
+        +hideBubble() void
+        +broadcast(channel,payload) void
+        +getForegroundApp() string
+    }
+    class SelectionWatcher {
+        +start() void
+        +stop() void
+        -onClipboardChange() void
+    }
+    class ScreenshotService {
+        +capture(displayId,rect) Attachment
+    }
+    class IpcRouter {
+        +register(ipcMain) void
+    }
+    class AiEngine {
+        <<interface>>
+        +chat(req, onChunk, signal) Promise~string~
+    }
+    class PromptBuilder {
+        +buildSystemPrompt(opts) string
+    }
+    class Router {
+        +route(text, hasScreenshot) RouteResult
+    }
+    class MockEngine {
+        +chat(req, onChunk, signal) Promise~string~
+    }
+    class ApiEngine {
+        +chat(req, onChunk, signal) Promise~string~
+    }
+    class useSettingsStore
+    class useSessionStore
+
+    Session "1" *-- "*" Message
+    Message o-- Attachment
+    Message o-- QuoteRef
+    AppState o-- BallPlacement
+    StoreService ..> Session
+    StoreService ..> Settings
+    StoreService ..> AppState
+    IpcRouter --> StoreService
+    IpcRouter --> WindowManager
+    IpcRouter --> SelectionWatcher
+    IpcRouter --> ScreenshotService
+    WindowManager --> StoreService
+    PromptBuilder ..> Router
+    MockEngine ..|> AiEngine
+    ApiEngine ..|> AiEngine
+    MockEngine ..> PromptBuilder
+    ApiEngine ..> PromptBuilder
+    useSessionStore --> AiEngine
+    useSettingsStore ..> StoreService
+    useSessionStore ..> StoreService

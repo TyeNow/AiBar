@@ -3,18 +3,32 @@
  * 连接测试与流式对话均独立捕获异常，单路失败不会影响主进程。
  */
 import { net, type WebContents } from 'electron';
+import { randomUUID } from 'node:crypto';
 import {
   IPC,
   type AiStreamErrorCode,
   type ApiConfig,
   type ApiTestResult,
   type ChatRequest,
+  type CloudAccountInfo,
+  type CloudLoginResult,
+  type CloudReportPayload,
+  type CloudRuntimeConfig,
+  type CloudKnowledgeItem,
+  type CloudKnowledgeList,
+  type CloudSceneItem,
+  type UpdateManifest,
+  type CloudSceneList,
+  type CloudSyncResult,
+  type CloudUsage,
   type ContentPart,
   type ModelInfo,
   type Settings,
 } from '../shared/types';
 import { buildSystemPrompt } from '../renderer/ai/prompts';
+import { sameOrigin as sharedSameOrigin } from '../shared/providers';
 import type { StoreService } from './store';
+import type { FailureReportInput } from './failure-codes';
 
 interface OpenAiChunk {
   choices?: Array<{ delta?: { content?: string } }>;
@@ -272,11 +286,16 @@ export class AiService {
     model?: string,
     timeoutMs = 30_000,
     modality: 'vision' | 'diagram' = 'vision',
+    externalSignal?: AbortSignal,
   ): Promise<string> {
     const cfg = this.configFor(modality, model);
     const controller = new AbortController();
     const timeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 30_000;
     const timer = setTimeout(() => controller.abort(), timeout);
+    // fix16：老师叉掉题解时，外部取消信号联动到本次 fetch，请求被真正中止
+    const abortFromOutside = (): void => controller.abort();
+    externalSignal?.addEventListener('abort', abortFromOutside, { once: true });
+    if (externalSignal?.aborted) controller.abort();
     try {
       const response = await net.fetch(`${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
@@ -307,6 +326,8 @@ export class AiService {
       if (!text) throw new Error('模型未返回内容');
       return text;
     } catch (err) {
+      // 外部取消不能伪装成「请求超时」——那会让老师以为模型又慢了
+      if (externalSignal?.aborted) throw new Error('已取消');
       if ((err as Error).name === 'AbortError') {
         throw new Error(
           `请求超时：等了 ${Math.round(timeout / 1000)} 秒没有返回（${hostOf(cfg.baseUrl)} / ${cfg.model}）。` +
@@ -316,6 +337,7 @@ export class AiService {
       throw err;
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', abortFromOutside);
     }
   }
 
@@ -694,6 +716,591 @@ export class AiService {
   ): void {
     if (!wc.isDestroyed()) wc.send(IPC.AI_ERROR, { requestId, code, message });
   }
+
+  // ===== Vbeta 云端（账号密码登录 + 网页后台只读配置） =====
+  // 旧 Gitee 设备流 / BYOK / 模型下拉已全部移除。令牌只存在主进程 settings，
+  // 渲染层拿到的是脱敏后的登录态 + 后台下发的只读 config，永远接触不到 API Key。
+
+  /** 网关地址（统一去掉尾斜杠） */
+  private cloudBaseUrl(): string {
+    const s = this.store.getSettings();
+    return (s.cloud?.baseUrl || 'https://aibar.ty2c.com').replace(/\/+$/, '');
+  }
+
+  /** 当前登录态 + 后台下发配置（不向渲染层暴露令牌） */
+  async cloudStatus(): Promise<CloudAccountInfo> {
+    const c = this.store.getSettings().cloud;
+    return {
+      loggedIn: Boolean(c?.token?.trim()),
+      loginName: c?.loginName ?? '',
+      displayName: c?.displayName ?? '',
+      role: c?.role ?? '',
+      config: c?.config ?? null,
+    };
+  }
+
+  /**
+   * 注册并登录：账号 + 密码（+ 可选姓名）直接在云端开一个独立空间。
+   * 注册成功后服务端立刻签发令牌，这里顺手把配置拉下来，用户不用再登录一次。
+   */
+  async cloudRegister(args: {
+    username: string;
+    password: string;
+    displayName?: string;
+  }): Promise<CloudLoginResult> {
+    const username = String(args?.username ?? '').trim();
+    const password = String(args?.password ?? '');
+    const displayName = String(args?.displayName ?? '').trim();
+    if (!username || !password) return { ok: false, message: '请填写账号和密码' };
+    if (password.length < 8) return { ok: false, message: '密码至少 8 位，且要同时包含字母和数字' };
+    const baseUrl = this.cloudBaseUrl();
+    try {
+      const { token, user } = await cloudPostAuth(baseUrl, '/api/auth/register', username, password, displayName);
+      let config: CloudRuntimeConfig | null = null;
+      try {
+        config = await cloudFetchConfig(baseUrl, token);
+      } catch {
+        /* 首登时还没有模型，配置拉不到不影响继续配置 */
+      }
+      await this.store.updateSettings({
+        cloud: {
+          enabled: true,
+          baseUrl,
+          token,
+          loginName: user?.loginName ?? username,
+          displayName: user?.displayName ?? displayName ?? username,
+          role: user?.role ?? '',
+          config,
+        },
+      });
+      return {
+        ok: true,
+        message: '注册成功',
+        user: user
+          ? {
+              id: user.id,
+              tenantId: user.tenantId,
+              loginName: user.loginName,
+              displayName: user.displayName,
+              role: user.role,
+            }
+          : undefined,
+      };
+    } catch (err) {
+      return { ok: false, message: errMessage(err) };
+    }
+  }
+
+  /** 账号密码登录 → 存令牌 → 立刻拉一次后台配置。身份源由服务端决定（本地 / Halo）。 */
+  async cloudLogin(args: { username: string; password: string }): Promise<CloudLoginResult> {
+    const username = String(args?.username ?? '').trim();
+    const password = String(args?.password ?? '');
+    if (!username || !password) return { ok: false, message: '请输入账号和密码' };
+    const baseUrl = this.cloudBaseUrl();
+    try {
+      const { token, user } = await cloudPostAuth(baseUrl, '/api/auth/login', username, password);
+      let config: CloudRuntimeConfig | null = null;
+      try {
+        config = await cloudFetchConfig(baseUrl, token);
+      } catch (err) {
+        // 配置拉取失败不阻断登录：UI 会提示「点刷新重试」，生成时也会再拉一次
+        console.warn('[cloud] 登录后拉取配置失败（可稍后刷新）', errMessage(err));
+      }
+      // 显式列出全部字段，绝不把旧配置里的 model / byok 带进新结构
+      await this.store.updateSettings({
+        cloud: {
+          enabled: true,
+          baseUrl,
+          token,
+          loginName: user?.loginName ?? username,
+          displayName: user?.displayName ?? username,
+          role: user?.role ?? '',
+          config,
+        },
+      });
+      return {
+        ok: true,
+        message: '登录成功',
+        user: user
+          ? {
+              id: user.id,
+              tenantId: user.tenantId,
+              loginName: user.loginName,
+              displayName: user.displayName,
+              role: user.role,
+            }
+          : undefined,
+      };
+    } catch (err) {
+      return { ok: false, message: errMessage(err) };
+    }
+  }
+
+  /** 退出云端：清令牌、清登录态、清缓存的后台配置（不影响本地直连上游的设置）。 */
+  async cloudLogout(): Promise<void> {
+    const baseUrl = this.cloudBaseUrl();
+    const token = this.store.getSettings().cloud?.token ?? '';
+    if (token.trim()) {
+      void cloudPostLogout(baseUrl, token).catch(() => undefined);
+    }
+    await this.store.updateSettings({
+      cloud: {
+        enabled: false,
+        baseUrl,
+        token: '',
+        loginName: '',
+        displayName: '',
+        role: '',
+        config: null,
+      },
+    });
+  }
+
+  /**
+   * 重新拉取网页后台下发的只读配置（管理员改了模型 / 学科策略后点「刷新」）。
+   * 401 说明令牌失效，自动清掉登录态让 UI 回到「请登录」，而不是一直报云错误。
+   */
+  async cloudConfig(): Promise<CloudRuntimeConfig | null> {
+    const c = this.store.getSettings().cloud;
+    const token = c?.token?.trim() ?? '';
+    if (!token) return null;
+    const baseUrl = this.cloudBaseUrl();
+    try {
+      const config = await cloudFetchConfig(baseUrl, token);
+      await this.store.updateSettings({
+        cloud: {
+          enabled: c.enabled,
+          baseUrl,
+          token,
+          loginName: c.loginName,
+          displayName: c.displayName,
+          role: c.role,
+          config,
+        },
+      });
+      return config;
+    } catch (err) {
+      if (/登录已失效|401/.test(errMessage(err))) await this.cloudLogout();
+      throw err;
+    }
+  }
+
+  /**
+   * fix19：用量快照（只读）。
+   *
+   * 平台不给用户设额度，这里只拉「用了多少 token、折多少钱」给设置页显示，
+   * 不做任何拦截、不缓存、不写进设置与备份。令牌只在主进程，渲染层拿到的是数字。
+   */
+  async cloudUsage(): Promise<CloudUsage | null> {
+    const token = this.store.getSettings().cloud?.token?.trim() ?? '';
+    if (!token) return null;
+    const baseUrl = this.cloudBaseUrl();
+    const usage = await cloudFetchUsage(baseUrl, token);
+    /**
+     * fix20：一次 IPC 把「密钥健康度 / 最新版本 / 缓存命中」一起带回来。
+     * cache 已在 /api/me/usage 里（usageDashboard 聚合），另两项是可选附加，
+     * 读不到就留空，看板照常显示。
+     */
+    const [health, update] = await Promise.all([
+      cloudFetchOptional<{ ok: boolean; items: NonNullable<CloudUsage['keyHealth']> }>(
+        baseUrl, token, '/api/me/key-health',
+      ),
+      cloudFetchOptional<{ ok: boolean; latest?: UpdateManifest }>(
+        baseUrl, token, '/api/update/check',
+      ),
+    ]);
+    usage.keyHealth = health?.items ?? [];
+    usage.latestVersion = update?.latest?.version ?? null;
+    /**
+     * fix21 / D：把**完整清单**带回来（含下载地址与 sha256）。
+     * 渲染层只用来显示「有没有新版 / 多大 / 什么时候发的」，
+     * 真正的下载与校验都在主进程做（渲染层不该拿到可执行文件的下载入口）。
+     */
+    usage.latest = update?.latest ?? null;
+    return usage;
+  }
+
+  /**
+   * fix20 / G：跨设备同步。
+   * push 由**主进程**组装载荷（渲染层不许塞任意对象），先删掉整块 cloud（含令牌），
+   * 服务端还会递归剔除 apiKey / token / password 等字段，双保险。
+   * pull 只把白名单里的偏好字段写回本地，绝不覆盖密钥与登录态。
+   */
+  async cloudSync(action: 'push' | 'pull', _payload?: unknown): Promise<CloudSyncResult> {
+    const token = this.store.getSettings().cloud?.token?.trim() ?? '';
+    if (!token) return { ok: false, revision: 0, updatedAt: null, message: '请先登录云端账号' };
+    const baseUrl = this.cloudBaseUrl();
+    try {
+      if (action === 'push') {
+        const snapshot = JSON.parse(JSON.stringify(this.store.getSettings())) as Record<string, unknown>;
+        delete snapshot.cloud;   // 令牌与后台配置绝不上云
+        delete snapshot.version;
+        const res = await cloudPostJson<{ ok: boolean; revision: number; updatedAt: string | null }>(
+          baseUrl, token, '/api/me/sync', 'PUT',
+          { payload: { app: 'aibar-desktop', schema: 1, settings: snapshot } },
+        );
+        return { ok: true, revision: Number(res.revision || 1), updatedAt: res.updatedAt ?? null };
+      }
+      const res = await cloudFetchOptional<{
+        ok: boolean; revision: number; updatedAt: string | null;
+        payload?: { settings?: Record<string, unknown> } | null;
+      }>(baseUrl, token, '/api/me/sync');
+      if (!res?.ok || !res.revision) {
+        return { ok: false, revision: 0, updatedAt: null, message: '云端还没有同步过设置' };
+      }
+      const remote = res.payload?.settings ?? {};
+      // 只恢复「偏好」类字段；密钥、登录态、课表状态一律不碰
+      const KEYS = [
+        'theme', 'palette', 'pageTheme', 'contrast', 'ballAlwaysVisible',
+        'dockToLine', 'dockAutoHide', 'shortcuts', 'translateTargetLang',
+        'polishStyle', 'labDefaultExperiment', 'labAutoAi', 'liveShowInTaskbar',
+      ] as const;
+      const patch: Record<string, unknown> = {};
+      for (const k of KEYS) if (k in remote) patch[k] = remote[k];
+      if (Object.keys(patch).length > 0) {
+        await this.store.updateSettings(patch as Partial<Settings>);
+      }
+      return {
+        ok: true,
+        revision: Number(res.revision),
+        updatedAt: res.updatedAt ?? null,
+        payload: patch,
+        message: `已恢复 ${Object.keys(patch).length} 项偏好`,
+      };
+    } catch (err) {
+      return {
+        ok: false, revision: 0, updatedAt: null,
+        message: err instanceof Error ? err.message : String(err ?? '同步失败'),
+      };
+    }
+  }
+
+  /**
+   * fix20 / B：云端场景库列表（只读）。
+   *
+   * 一次拉「我的 + 共享」两段，返回的是**摘要**（标题 / 学科 / 一句话简介 / 标签），
+   * 不含场景正文 —— 正文只在老师点「载入」时按 id 单取，避免一次把几百个场景灌进渲染层。
+   */
+  async cloudScenes(): Promise<CloudSceneList> {
+    const token = this.store.getSettings().cloud?.token?.trim() ?? '';
+    if (!token) return { ok: false, items: [], message: '请先登录云端账号' };
+    const baseUrl = this.cloudBaseUrl();
+    const [mine, shared] = await Promise.all([
+      cloudFetchOptional<{ ok: boolean; items?: CloudSceneItem[] }>(
+        baseUrl, token, '/api/scenes?scope=mine',
+      ),
+      cloudFetchOptional<{ ok: boolean; items?: CloudSceneItem[] }>(
+        baseUrl, token, '/api/scenes?scope=shared',
+      ),
+    ]);
+    const items = [...(mine?.items ?? []), ...(shared?.items ?? [])];
+    // 同一个场景既在「我的」又在「共享」里时只保留一条（以 mine 为准）
+    const seen = new Set<number>();
+    const merged = items.filter((s) => {
+      if (seen.has(s.id)) return false;
+      seen.add(s.id);
+      return true;
+    });
+    return { ok: true, items: merged };
+  }
+
+  /**
+   * fix21 / 校本知识库：拉我的资料列表（只读摘要 + 统计）。
+   *
+   * 桌面端只用来**确认资料在位**（老师需要知道「我传的东西系统真的收到了」）；
+   * 上传与编辑在网页后台做，那边有完整的编辑体验。
+   * 资料正文不在这里返回 —— 它只在生成那一刻被召回进提示词。
+   */
+  async cloudKnowledge(): Promise<CloudKnowledgeList> {
+    const token = this.store.getSettings().cloud?.token?.trim() ?? '';
+    if (!token) return { ok: false, items: [], message: '请先登录云端账号' };
+    const baseUrl = this.cloudBaseUrl();
+    const [list, stats] = await Promise.all([
+      cloudFetchOptional<{ ok: boolean; items?: CloudKnowledgeItem[] }>(
+        baseUrl, token, '/api/knowledge?scope=mine',
+      ),
+      cloudFetchOptional<{ ok: boolean; stats?: CloudKnowledgeList['stats'] }>(
+        baseUrl, token, '/api/knowledge/stats',
+      ),
+    ]);
+    return { ok: true, items: list?.items ?? [], stats: stats?.stats };
+  }
+
+  /**
+   * fix20 / B：按 id 取一个场景的正文（objects / motion / readouts）。
+   * 只有主进程能拿到，返回后由 ipc 层校验并组装 LabSession。
+   */
+  async cloudSceneBody(id: number): Promise<unknown | null> {
+    const token = this.store.getSettings().cloud?.token?.trim() ?? '';
+    if (!token || !Number.isFinite(id) || id <= 0) return null;
+    const res = await cloudFetchOptional<{
+      ok: boolean;
+      item?: { scene?: unknown } | null;
+    }>(this.cloudBaseUrl(), token, `/api/scenes/${id}`);
+    return res?.item?.scene ?? null;
+  }
+
+  /**
+   * fix20 / E：选通的轻量遥测。
+   * 默认关闭；只有老师明确开启才发，且只发结构化数字指标。
+   * 服务端会用白名单再过滤一次，题目原文、Key、密码都进不来。
+   */
+  async cloudReport(payload: CloudReportPayload): Promise<{ ok: boolean }> {
+    const s = this.store.getSettings();
+    const token = s.cloud?.token?.trim() ?? '';
+    if (!token || s.telemetryOptIn !== true) return { ok: false };
+    try {
+      await cloudPostJson(this.cloudBaseUrl(), token, '/api/telemetry', 'POST', {
+        kind: payload?.kind || 'diagnostics',
+        appVersion: String((s as { version?: string }).version || 'Vbeta'),
+        platform: process.platform,
+        metrics: { ...telemetryCounters, ...(payload?.metrics ?? {}) },
+      });
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  /**
+   * fix24：匿名结构化失败 / 崩溃报告。
+   *
+   * 复用「匿名用户信息收集」这一个开关（默认关），不新增第二个隐私开关，
+   * 免得老师在两个地方看到互相矛盾的口径。只发枚举与数字：
+   * 错误原因、题目原文、截图、堆栈、路径、Key 一个字都不出本机，服务端还有白名单二次过滤。
+   * 上报失败静默吞掉——诊断功能绝不能反过来影响上课。
+   */
+  async cloudFailureReport(input: FailureReportInput): Promise<void> {
+    const s = this.store.getSettings();
+    if (s.telemetryOptIn !== true) return;
+    const token = s.cloud?.token?.trim() ?? '';
+    if (!token) return;
+    try {
+      await cloudPostJson(this.cloudBaseUrl(), token, '/api/failures', 'POST', {
+        kind: input.kind,
+        stage: input.stage,
+        errorCode: input.errorCode,
+        gapCodes: Array.isArray(input.gapCodes) ? input.gapCodes.slice(0, 6) : [],
+        appVersion: String((s as { version?: string }).version || 'Vbeta'),
+        platform: process.platform,
+        subject: String(input.subject ?? '').slice(0, 32),
+        elapsedMs: Math.min(600_000, Math.max(0, Math.round(input.elapsedMs ?? 0))),
+        attempt: Math.min(10, Math.max(0, Math.round(input.attempt ?? 0))),
+      });
+    } catch {
+      /* 上报失败不影响任何功能 */
+    }
+  }
+
+  /**
+   * fix23 / 社区优先 —— **桌面端唯一允许的自动引用通道**。
+   *
+   * 【fix25 老师定下的硬规则】引用共享/社区内容必须是「同一道题 100% 精确命中」：
+   *   · 只按 questionKey（截图 dHash 稳定题目键）+ 学科算出的指纹做**等值查询**；
+   *   · 没有相似度、没有关键词、没有「同学科找一份相近的」、没有失败后兜底替换；
+   *   · 题目的数值 / 条件 / 设问可以完全不一样，绝不能 50% 匹配就把别人的实验顶替过来。
+   * 命中就直接返回场景，**完全不调用上游模型**（0 token、0 等待）——
+   * 这既解决「生成实验非常慢」，也直接省掉重复烧钱。
+   * 查社区失败/超时一律降级为「未命中」，绝不阻断正常生成。
+   * 只有老师开了 communityFirst（默认开）才会走到这里。
+   *
+   * 官方预设的高中实验不在这里：它们没有题目截图、拿不到题目键，属于
+   * 「共享库里供老师主动浏览 / 手动载入」的资源，永不参与按题自动替换。
+   */
+  private async communityLookup(questionKey: string, subject?: string): Promise<unknown | null> {
+    const token = this.store.getSettings().cloud?.token?.trim() ?? '';
+    if (!token || !questionKey) return null;
+    try {
+      const r = await cloudPostJson<{ ok?: boolean; hit?: boolean; exactMatch?: boolean; scene?: unknown }>(
+        // Vbeta / #69：社区查询最多等 3 秒。命中能省掉整次模型调用（收益极大），
+        // 但云端这个接口若变慢/挂了，绝不能让每次「按题生成」都先白等 10 秒。
+        // 未命中或超时一律当没命中，直接走正常模型链路，不影响结果正确性。
+        this.cloudBaseUrl(), token, '/api/community/lookup', 'POST', { questionKey, subject }, 3_000,
+      );
+      // 只认服务端明确标注的「精确等值命中」，缺这个标记一律当未命中，防止将来有人
+      // 悄悄把接口改成模糊匹配、把不相干的实验推给老师。
+      return r?.hit && r?.exactMatch === true && r.scene ? r.scene : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** fix23：上报一份合格场景到社区。只有老师明确「同意上传题目样本」才调用。 */
+  private async communityPublish(args: {
+    questionKey: string;
+    subject?: string;
+    scene: unknown;
+    excerpt?: string;
+  }): Promise<void> {
+    const s = this.store.getSettings();
+    const token = s.cloud?.token?.trim() ?? '';
+    if (!token || s.shareQuestionSamples !== true) return;
+    try {
+      await cloudPostJson(
+        this.cloudBaseUrl(), token, '/api/community/samples', 'POST',
+        {
+          questionKey: args.questionKey,
+          subject: args.subject,
+          scene: args.scene,
+          excerpt: args.excerpt || '',
+          anonymousId: this.anonymousId(),
+        },
+      );
+    } catch {
+      // 上报失败绝不拖累本次生成
+    }
+  }
+
+  /**
+   * fix23：匿名 ID。**与账号无关**：只在本地随机生成一次并存进设置，
+   * 上传时用它作贡献者标识；撤回也只凭它，不需要交出任何身份信息。
+   */
+  private anonymousId(): string {
+    const s = this.store.getSettings() as { anonymousId?: string };
+    if (typeof s.anonymousId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s.anonymousId)) {
+      return s.anonymousId;
+    }
+    void this.store.updateSettings({ anonymousId: `a-${randomUUID().replace(/-/g, '').slice(0, 24)}` })
+      .catch(() => undefined);
+    return '';
+  }
+
+  /** fix23：撤回自己上传过的所有社区样本（凭本地匿名 ID，不需要账号）。 */
+  async communityWithdraw(): Promise<number> {
+    const token = this.store.getSettings().cloud?.token?.trim() ?? '';
+    const id = this.anonymousId();
+    if (!token || !id) return 0;
+    try {
+      const r = await cloudPostJson<{ ok?: boolean; removed?: number }>(
+        this.cloudBaseUrl(), token, '/api/community/samples', 'DELETE', { anonymousId: id },
+      );
+      return Number(r?.removed || 0);
+    } catch {
+      return 0;
+    }
+  }
+
+  /** fix23：匿名结构化事件。只有 telemetryOptIn 打开才发，绝不携带题目/图片/自由文本。 */
+  private anonymousEvent(kind: string, subject?: string): void {
+    const s = this.store.getSettings();
+    const token = s.cloud?.token?.trim() ?? '';
+    if (!token || s.telemetryOptIn !== true) return;
+    void cloudPostJson(
+      this.cloudBaseUrl(), token, '/api/community/events', 'POST',
+      { kind, appVersion: String((s as { version?: string }).version || 'Vbeta'), platform: process.platform, subject },
+    ).catch(() => undefined);
+  }
+
+  /**
+   * 走云端网关生成（POST /api/v1/generate，需登录）。
+   *
+   * Vbeta：**不传 model、不传任何 Key**。用哪条模型路由由服务端按「学科策略 →
+   * 账号默认 → 平台兜底」决定；密钥由服务端解密后调用上游，终端永远接触不到。
+   * 返回 content 与（scene 任务的）scene。
+   *
+   * fix23 三处改动：
+   *  ① **社区优先**：开了 communityFirst 且给了 questionKey，先查社区，命中直接返回；
+   *  ② **稳定题目键**：questionKey 由截图感知哈希算出，代替「每次都变的截图字节」进缓存指纹；
+   *  ③ **重试提示独立**：retryHint 只进提示词、不进指纹，也不再把整段生成指令当 text 重复拼两遍。
+   */
+  async cloudComplete(args: {
+    task: 'scene' | 'chat';
+    text?: string;
+    imageBase64?: string;
+    subject?: string;
+    messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string | ContentPart[] }>;
+    /** fix16：老师叉掉题解时中止在途的云端生成 */
+    signal?: AbortSignal;
+    /** fix23：稳定的题目键（截图感知哈希 + 学科），用于社区查询与同题缓存 */
+    questionKey?: string;
+    /** fix23：第二轮的具体缺口，只进提示词，不进缓存指纹 */
+    retryHint?: string;
+    /** Vbeta / #69：本轮允许的最长等待（由调用方按总预算摊派），默认 60 秒 */
+    timeoutMs?: number;
+  }): Promise<{ content: string; scene: unknown; communityHit?: boolean; sceneQuality?: unknown }> {
+    const s = this.store.getSettings();
+    const token = s.cloud?.token ?? '';
+    if (!token.trim()) throw new Error('未登录云端，无法使用云端网关');
+    const subject = args.subject;
+    const questionKey = String(args.questionKey ?? '').trim();
+
+    // ① 社区优先：命中即返回，一次上游调用都不发
+    if (args.task === 'scene' && s.communityFirst !== false && questionKey) {
+      const hit = await this.communityLookup(questionKey, subject);
+      if (hit) {
+        this.anonymousEvent('scene_community_hit', subject);
+        return { content: JSON.stringify(hit), scene: hit, communityHit: true };
+      }
+    }
+
+    const baseUrl = this.cloudBaseUrl();
+    const startedAt = Date.now();
+    /**
+     * Vbeta / #69：单次超时由调用方按「总预算剩余」摊派。以前写死 60 秒，
+     * 第一轮耗掉 55 秒后第二轮还能再等 60 秒，ipc 里 90 秒的 MAX_TOTAL_MS 形同虚设。
+     * 钳在 [1s, 60s]，防止调用方算出 0 或负数把请求秒掐掉。
+     */
+    const timeoutMs = Math.max(1_000, Math.min(60_000, Math.round(args.timeoutMs ?? 60_000)));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const abortFromOutside = (): void => controller.abort();
+    args.signal?.addEventListener('abort', abortFromOutside, { once: true });
+    if (args.signal?.aborted) controller.abort();
+    try {
+      const res = await net.fetch(`${baseUrl}/api/v1/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token.trim()}` },
+        body: JSON.stringify({
+          task: args.task,
+          subject: args.subject,
+          text: args.text,
+          image_base64: args.imageBase64,
+          messages: args.messages,
+          questionKey: questionKey || undefined,
+          retryHint: args.retryHint || undefined,
+        }),
+        signal: controller.signal,
+      });
+      if (res.status === 401 || res.status === 403) {
+        await this.cloudLogout();
+        throw new Error('云端登录已失效，请重新登录（设置 → 模型与 API → 云端）');
+      }
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(`云端生成失败（${res.status}）：${json?.message || '未知错误'}`);
+      }
+      const json = (await res.json()) as {
+        content?: string;
+        scene?: unknown;
+        cacheHit?: boolean;
+        sceneQuality?: unknown;
+      };
+      // fix20 / E：只记数字，绝不记录题目 / 图片 / 返回内容
+      telemetryCounters.generateCount += 1;
+      telemetryCounters.sceneGenerateMs += Math.min(timeoutMs, Math.max(0, Date.now() - startedAt));
+      if (json.cacheHit === true) telemetryCounters.sceneCacheHit += 1;
+      // ② 同意上传题目样本：只上报结构合格、且本地校验通过后的场景（由调用方再确认一次）
+      if (args.task === 'scene' && json.scene && questionKey && s.shareQuestionSamples === true) {
+        void this.communityPublish({ questionKey, subject, scene: json.scene });
+      }
+      this.anonymousEvent(json.cacheHit ? 'scene_cache_hit' : 'scene_generate', subject);
+      return {
+        content: json.content ?? '',
+        scene: json.scene ?? null,
+        sceneQuality: json.sceneQuality,
+      };
+    } catch (err) {
+      if (!args.signal?.aborted) telemetryCounters.upstreamErrors += 1;
+      if (args.signal?.aborted) throw new Error('已取消');
+      if ((err as Error).name === 'AbortError') {
+        throw new Error(`云端生成超时（${Math.round(timeoutMs / 1000)} 秒没有响应）`);
+      }
+      throw err instanceof Error ? err : new Error(String(err ?? ''));
+    } finally {
+      clearTimeout(timer);
+      args.signal?.removeEventListener('abort', abortFromOutside);
+    }
+  }
 }
 
 /**
@@ -703,15 +1310,16 @@ export class AiService {
  * 不同提供商的 key 完全不通用 —— 拿 DeepSeek 的 key 去请求 SiliconFlow 只会得到 401，
  * 而那个 401 会被界面显示成「API Key 无效或缺失」，让老师以为是自己的 key 填错了。
  */
+/**
+ * 两个接口地址是否同源（= 是不是同一家服务商）。
+ *
+ * fix22：原来这个函数是本文件私有的，渲染层（设置页换服务商预设）没有对应判定，
+ * 于是「从 DeepSeek 换成 OpenAI」时旧 Key 被原样带到新地址上，
+ * 老师的 DeepSeek Key 会被发到 api.openai.com —— 既 401，又泄露了 Key。
+ * 现在提到 shared/providers.ts，主进程与渲染层共用同一份口径。
+ */
 function sameOrigin(a: string, b: string): boolean {
-  try {
-    const ua = new URL(a);
-    const ub = new URL(b);
-    return ua.origin === ub.origin;
-  } catch {
-    // 地址解析不出来时，退化成「字符串相等」判断（更保守：不轻易认为可以共用）
-    return a.trim() === b.trim();
-  }
+  return sharedSameOrigin(a, b);
 }
 
 /** 取地址里的主机名用于错误提示（解析失败时原样返回，提示里总比没有强） */
@@ -721,4 +1329,232 @@ function hostOf(url: string): string {
   } catch {
     return url;
   }
+}
+
+/**
+ * Vbeta 云端模块级工具（不依赖实例状态）。
+ *
+ * 全部替换后的链路：账号密码 → POST /api/auth/login 拿 JWT → GET /api/v1/config 拿只读配置
+ * → POST /api/v1/generate 只上报题目与学科（**不传模型名、不传任何 Key**）。
+ * Halo 只在服务端被用作身份源；桌面端不知道也不需要知道 Halo 的存在。
+ */
+
+const CLOUD_LOGIN_TIMEOUT_MS = 15_000;
+const CLOUD_CONFIG_TIMEOUT_MS = 10_000;
+/** fix19：用量看板是「顺手看一眼」，不该让设置页卡住，10 秒超时 */
+const CLOUD_USAGE_TIMEOUT_MS = 10_000;
+
+/**
+ * fix20 / E：进程内计数，不落盘、不含任何题目内容或密钥。
+ * 只有老师在设置里明确开启「允许上报诊断摘要」时才会随 cloudReport 带出去，
+ * 服务端还会用白名单再过滤一次。进程退出即清零。
+ */
+const telemetryCounters: Record<string, number> = {
+  generateCount: 0,
+  sceneGenerateMs: 0,
+  sceneCacheHit: 0,
+  upstreamErrors: 0,
+};
+
+interface CloudLoginUser {
+  id: number;
+  tenantId: number;
+  loginName: string;
+  displayName: string;
+  role: string;
+}
+
+/** 统一把网络/超时错误转成老师看得懂的话（不吞掉服务端给的 message）。 */
+function cloudError(status: number, message: string, fallback: string): Error {
+  if (status === 401 || status === 403) return new Error(`登录已失效，请重新登录（${message || '身份校验未通过'}）`);
+  return new Error(message || `${fallback}（${status}）`);
+}
+
+/**
+ * POST /api/auth/login 或 /api/auth/register：账号密码换 JWT。
+ * 两者响应形状一致，服务端在注册成功后直接签发令牌，所以这里共用一段。
+ */
+async function cloudPostAuth(
+  baseUrl: string,
+  path: '/api/auth/login' | '/api/auth/register',
+  username: string,
+  password: string,
+  displayName?: string,
+): Promise<{ token: string; user: CloudLoginUser; mode?: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CLOUD_LOGIN_TIMEOUT_MS);
+  try {
+    const body: Record<string, string> = { username, password };
+    if (displayName) body.displayName = displayName;
+    const res = await net.fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      token?: unknown;
+      message?: string;
+      mode?: string;
+      user?: Partial<CloudLoginUser> | null;
+    };
+    if (!res.ok || !json.ok || typeof json.token !== 'string') {
+      throw cloudError(res.status, String(json?.message ?? ''), path.endsWith('register') ? '注册失败' : '登录失败');
+    }
+    const u = json.user ?? {};
+    return {
+      token: json.token,
+      mode: json.mode,
+      user: {
+        id: Number(u.id ?? 0),
+        tenantId: Number(u.tenantId ?? 0),
+        loginName: String(u.loginName ?? username),
+        displayName: String(u.displayName ?? username),
+        role: String(u.role ?? 'teacher'),
+      },
+    };
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw new Error(`登录超时（${CLOUD_LOGIN_TIMEOUT_MS / 1000} 秒没有响应）`);
+    if (err instanceof Error && /登录|密码|账号|Halo|失败/i.test(err.message)) throw err;
+    throw new Error(`无法连接云端网关（${hostOf(baseUrl)}）：请检查地址或网络`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** GET /api/v1/config：拉网页后台下发的只读配置（模型目录 / 学科策略）。 */
+async function cloudFetchConfig(baseUrl: string, token: string): Promise<CloudRuntimeConfig> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CLOUD_CONFIG_TIMEOUT_MS);
+  try {
+    const res = await net.fetch(`${baseUrl}/api/v1/config`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string } & Partial<CloudRuntimeConfig>;
+    if (!res.ok || !json.ok || !Array.isArray(json.models)) {
+      throw cloudError(res.status, String(json?.message ?? ''), '读取后台配置失败');
+    }
+    return json as CloudRuntimeConfig;
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw new Error('读取后台配置超时，请稍后点「刷新配置」重试');
+    throw err instanceof Error ? err : new Error(String(err ?? ''));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * GET /api/me/usage：只读用量看板（今日 / 本月 / 累计 tokens 与金额）。
+ *
+ * URL 上带 `_t` 不是多余：线上有 CDN，之前这个接口被缓存成「今天 0 token」，
+ * 服务端已补 no-store + Vary: Authorization，客户端再叠一层时间戳兜底。
+ * 请求头带 Authorization，令牌只经主进程，不进渲染层、不写日志。
+ */
+async function cloudFetchUsage(baseUrl: string, token: string): Promise<CloudUsage> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CLOUD_USAGE_TIMEOUT_MS);
+  try {
+    const res = await net.fetch(`${baseUrl}/api/me/usage?days=14&_t=${Date.now()}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
+      },
+      signal: controller.signal,
+    });
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string } & Partial<CloudUsage>;
+    if (!res.ok || !json.ok || !json.today) {
+      throw cloudError(res.status, String(json?.message ?? ''), '读取用量失败');
+    }
+    return json as CloudUsage;
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw new Error('读取用量超时，请稍后点「刷新用量」重试');
+    throw err instanceof Error ? err : new Error(String(err ?? ''));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * fix20：GET 一个「可选的」只读接口。失败/超时一律返回 null，
+ * 绝不因为密钥健康度或版本检查读不到就拖累用量看板。
+ */
+async function cloudFetchOptional<T>(
+  baseUrl: string,
+  token: string,
+  path: string,
+): Promise<T | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6_000);
+  try {
+    const sep = path.includes('?') ? '&' : '?';
+    const res = await net.fetch(`${baseUrl}${path}${sep}_t=${Date.now()}`, {
+      headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return (await res.json().catch(() => null)) as T | null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** fix20：带令牌的 JSON 请求（同步 / 遥测用），失败抛可读错误。 */
+async function cloudPostJson<T>(
+  baseUrl: string,
+  token: string,
+  path: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  body: unknown,
+  /** Vbeta / #69：社区优先查询是「加速」通道，不该反过来拖慢主链路，可单独给短超时 */
+  timeoutMs = 10_000,
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await net.fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'Cache-Control': 'no-cache',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const json = (await res.json().catch(() => ({}))) as T & { message?: string };
+    if (!res.ok) throw cloudError(res.status, String(json?.message ?? ''), '云端请求失败');
+    return json;
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw new Error('云端请求超时，请稍后重试');
+    throw err instanceof Error ? err : new Error(String(err ?? ''));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** POST /api/auth/logout（best-effort，失败不影响本地清令牌）。 */
+async function cloudPostLogout(baseUrl: string, token: string): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5_000);
+  try {
+    await net.fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+  } catch {
+    /* 忽略 */
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 统一取错误信息文案（云端与本地链路共用）。 */
+function errMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err ?? '未知错误');
 }

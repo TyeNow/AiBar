@@ -19,8 +19,6 @@ export interface GeneratedSceneHandle {
   distance: number;
   dynamic: boolean;
   update(params: LabParams, state: readonly number[], t: number): void;
-  /** fix16：每帧屏幕空间去重，消除透视投影下相邻 label 叠字 */
-  declutter(camera: THREE.Camera, widthPx: number, heightPx: number): void;
   dispose(): void;
 }
 
@@ -362,8 +360,6 @@ export function createGeneratedScene(spec: LabSceneSpec, params: LabParams): Gen
   const root = new THREE.Group();
   const updaters: Updater[] = [];
   const disposers: Array<() => void> = [];
-  /** 收集所有 label 精灵，供每帧屏幕空间去重（fix16：透视投影下相邻标注叠字） */
-  const labelSprites: THREE.Sprite[] = [];
 
   /**
    * Valpha-fix15：真机化学题把同一处原子标注写了两遍——`polyhedron.labels` 自动展开一组
@@ -401,7 +397,6 @@ export function createGeneratedScene(spec: LabSceneSpec, params: LabParams): Gen
     try {
       const built = buildObject(ob);
       root.add(built.node);
-      if (ob.kind === 'label' && built.node instanceof THREE.Sprite) labelSprites.push(built.node);
       /**
        * fix14：条件显隐。
        *
@@ -465,46 +460,6 @@ export function createGeneratedScene(spec: LabSceneSpec, params: LabParams): Gen
           u(env);
         } catch {
           /* 同上 */
-        }
-      }
-    },
-    /**
-     * fix16：屏幕空间去重，根治「透视投影下相邻标注叠字」。
-     * label 用 depthTest:false 永远画在最上层，背面/相邻的标签会穿透叠加糊成一团；
-     * 这里把每个可见 label 投到屏幕像素，按到相机距离近→远排序，近的优先保留，
-     * 与已保留标签屏幕距离小于（两者半宽 + 余量）的隐藏。每帧调用，代价 ~标签数。
-     */
-    declutter(camera: THREE.Camera, widthPx: number, heightPx: number) {
-      const cam = camera as THREE.PerspectiveCamera;
-      // 在 render 之前调用：相机矩阵可能还是上一帧的，必须先刷新，否则投影位置偏
-      cam.updateMatrixWorld();
-      const tanHalf = Math.tan(((cam.fov ?? 50) * Math.PI) / 180 / 2);
-      const tmp = new THREE.Vector3();
-      const items = labelSprites
-        .filter((s) => s.visible)
-        .map((s) => {
-          s.getWorldPosition(tmp);
-          const world = tmp.clone();
-          const dist = cam.position.distanceTo(world);
-          const ndc = world.clone().project(cam);
-          const sx = (ndc.x * 0.5 + 0.5) * widthPx;
-          const sy = (-ndc.y * 0.5 + 0.5) * heightPx;
-          // 精灵世界半宽投到屏幕像素
-          const halfW = (dist > 1e-3 ? (s.scale.x * 0.5 * (heightPx * 0.5)) / (dist * tanHalf) : 0) + 10;
-          return { s, dist, sx, sy, halfW, behind: ndc.z > 1 };
-        })
-        .filter((it) => !it.behind)
-        .sort((a, b) => a.dist - b.dist);
-      const kept: Array<{ sx: number; sy: number; halfW: number }> = [];
-      for (const it of items) {
-        const clash = kept.some(
-          (k) => Math.hypot(k.sx - it.sx, k.sy - it.sy) < (k.halfW + it.halfW) * 0.9 + 12,
-        );
-        if (clash) {
-          it.s.visible = false;
-        } else {
-          it.s.visible = true;
-          kept.push({ sx: it.sx, sy: it.sy, halfW: it.halfW });
         }
       }
     },

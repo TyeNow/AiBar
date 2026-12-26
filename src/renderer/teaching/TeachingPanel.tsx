@@ -25,6 +25,7 @@ import {
   type MinutesEvent,
 } from '../../shared/minutes';
 import { subjectName } from '../features/schedule/logic';
+import { currentLessonOf } from '../../shared/schedule-current';
 import { useSessionStore } from '../stores/session-store';
 import { IconClose } from '../components/Icons';
 import './TeachingPanel.css';
@@ -194,7 +195,13 @@ function useLessonSubject(): string {
         .get()
         .then((s) => {
           if (!alive) return;
-          const lesson = s.currentIndex > 0 ? s.today[s.currentIndex - 1] : null;
+          /**
+           * fix22：按 `states` 的 'current' 取当前节次，不用 `currentIndex - 1`。
+           * `currentIndex` 是节次号（可跳号），按下标取会拿到别的节甚至上一节课，
+           * 于是纪要里每行的学科标签会错 —— 导出交给学生就是错的。
+           * 口径与主进程、设置页课表摘要完全一致（shared/schedule-current.ts）。
+           */
+          const lesson = currentLessonOf(s);
           if (lesson) setSubject(subjectName(lesson));
         })
         .catch(() => undefined);

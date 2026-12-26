@@ -21,6 +21,7 @@ import { createLiveScheduleReader } from './schedule-live';
 import { makeScheduleFallback } from './schedule-fallback';
 import { buildAppMenu, registerIpc, syncShortcuts, type IpcDeps } from './ipc';
 import { appendErrorLog } from './error-log';
+import { reportFailure, setFailureReporter } from './failure-report-bus';
 
 /**
  * 全局异常兜底（V1.8.5）。
@@ -39,10 +40,14 @@ function installGlobalErrorGuard(): void {
   process.on('unhandledRejection', (reason) => {
     console.error('[main] 未处理的 Promise 拒绝：', reason);
     appendErrorLog('unhandledRejection', reason);
+    // fix24：只上报事件类型，reason 原文一个字都不出本机
+    reportFailure({ kind: 'app_crash', stage: 'main_process', errorCode: 'unhandled_rejection' });
   });
   process.on('uncaughtException', (err) => {
     console.error('[main] 未捕获异常：', err);
     appendErrorLog('uncaughtException', err);
+    // fix24：错误堆栈只写本地日志，上报的只有一个枚举码
+    reportFailure({ kind: 'app_crash', stage: 'main_process', errorCode: 'uncaught_exception' });
     try {
       windows.showToast();
       windows.broadcast(IPC.TOAST_SHOW, {
@@ -62,6 +67,9 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'aibar-file', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
+// Vbeta：云端登录改为「账号密码」在应用内完成，不再注册 aibar:// 自定义协议、
+// 不再有 Gitee 设备流与 deep link 回跳。上面只保留本地文件用的 aibar-file:// 注册。
+
 // 全局异常兜底必须最先装上：连 bootstrap 自身的失败也要留下痕迹
 installGlobalErrorGuard();
 
@@ -77,6 +85,8 @@ const store = new StoreService();
 const windows = new WindowManager(store);
 const screenshot = new ScreenshotService();
 const aiService = new AiService(store);
+/** fix24：全局错误守卫比 AiService 先装，这里把真正的发送器补注册上去 */
+setFailureReporter((r) => void aiService.cloudFailureReport(r));
 // V1.5：classisland 兼容模式 + 主动模式三件套（detector / classisland / activeMode）
 const detector = new DetectorService();
 const classisland = new ClassIslandClient(() => store.getSettings());
@@ -218,7 +228,10 @@ async function bootstrap(): Promise<void> {
   // 开机自启（D18）：以 settings.autoStart 为准
   app.setLoginItemSettings({ openAtLogin: store.getSettings().autoStart });
 
-  app.on('second-instance', () => windows.showBall());
+  app.on('second-instance', () => {
+    windows.showBall();
+  });
+  // Vbeta：不再需要 aibar:// OAuth 回跳，open-url 监听一并移除
 
   // 托盘常驻：关闭全部窗口不退出（E3）
   app.on('window-all-closed', () => undefined);

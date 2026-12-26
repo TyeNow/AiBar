@@ -13,6 +13,17 @@ import {
   type BallWinRect,
   type ChatRequest,
   type ContentPart,
+  type CloudAccountInfo,
+  type CloudLoginResult,
+  type CloudRuntimeConfig,
+  type CloudSyncResult,
+  type CloudReportPayload,
+  type CloudKnowledgeList,
+  type CloudSceneList,
+  type UpdateManifest,
+  type UpdateProgress,
+  type CloudUsage,
+  type BallDiagPayload,
   type WindowCommand,
   type QuoteRef,
   type Settings,
@@ -48,6 +59,9 @@ import type { ClassIslandClient } from './classisland';
 import type { ActiveModeService } from './active-mode';
 import type { BackupService } from './backup-service';
 import { writeBackupFile } from './backup-service';
+import { downloadUpdate } from './updater';
+import { questionKeyFromScreenshot } from './question-key';
+import { classifyError, gapCodesFromReason } from './failure-codes';
 import type { ScheduleService } from './schedule-service';
 // V1.10 本节课许可协议：判定「该不该弹 / 按天记忆 / 迟到答复校验」全在纯逻辑模块里，
 // 这里只做接线（读设置、落盘、开窗、触发主动模式重算）。
@@ -78,7 +92,10 @@ import { buildActiveAction } from '../shared/active-action';
  * Valpha-fix11：点球分流（主动模式开 → 实验台；关 → 实况窗）。
  * 判定只有这一份，渲染层只发语义命令 `ball-tap`，不再自己猜该弹哪个窗。
  */
-import { ballTapTarget } from '../shared/ball-action';
+import { ballTapTarget, programDetectedForTap } from '../shared/ball-action';
+/** fix16：题解生成的代次闸门（叉掉 = 停止生成 + 结果不回弹），纯逻辑在 shared 层可单测 */
+import { LabGenerationGate } from '../shared/lab-generation';
+import type { LabGenerationTicket } from '../shared/lab-generation';
 import { isPrimarySubject, SUBJECT_LABELS } from './lesson-consent';
 import { clampAutoHideMs, resolveSubjectTriggers } from '../shared/settings-migrate';
 import { HideRuleService } from './hide-rules';
@@ -585,30 +602,50 @@ export async function handleWindowCommand(
      */
     case 'ball-tap': {
       /**
-       * Valpha-fix12：分流要两个现场事实，而不是只看 `activeMode`。
+       * Valpha-fix16：分流改成「**认证程序 + 在上课**」两个独立事实都成立。
        *
-       * `active` 是六道门全绿的结果（总开关 / 课表在上课 / 科目认识 / 勾了 PPT 触发源 /
-       * 本节许可 / 检测命中）。真机上最常见的组合是「PPT 全屏放映着，但课表没读到」——
-       * 此时 `active === false`，只按它分流，老师点球就永远只得到实况窗。
+       * fix12 的 `active || demoDetected` 太松：只要屏上在放东西就进实验台，
+       * 课间 / 放学 / 自习时老师随手开一页 PPT，点球也被劫持去截屏烧模型。
+       * 老师要求：没上课、或没检测到对应程序 → 只开实况窗；
+       * 只有「对应模式检测到对应程序 + 在上课」才生成题解。
+       * 调试模式独立判断，只认程序（不看课表）。规则在 shared/ball-action.ts。
        *
-       * `demoDetected` 回答的是另一个问题：**此刻屏幕上是不是真的在放东西**。
-       * 只看 PPT 的放映窗口判定（进程在 + 铺满某块显示器），不掺课表与许可；
-       * 白板 / 展台是纯进程判定（后台开着也会中），所以跟随设置里的勾选，
-       * 免得老师只是把希沃留在后台就被判成"正在上课"。
+       * Valpha-fix13 的结论继续有效：**程序事实必须现采**。`sampleNow()` 现跑一次
+       * tasklist + 一次性窗口枚举，不经 hysteresis，拿的是点球这一刻的真实现场；
+       * 读 `getDetection()` 会拿到 3s 缓存 + 6s 退出去抖的旧事实。
        *
-       * Valpha-fix13：**这里必须现采，不能读轮询缓存**。fix12 用的是 `getDetection()`，
-       * 那是 3s 一采的状态，还叠了退出放映的 6s 去抖与探针帧 12s 的有效期。
-       * 老师「按 F5 立刻点球」或「关掉 PPT 立刻点球」时读到的都是旧事实，
-       * 表现为「PPT 开着却只弹实况窗 / 关了 PPT 却还进实验台」——规则没错，事实是陈旧的。
-       * `sampleNow()` 现跑一次 tasklist + 一次性窗口枚举，不经 hysteresis，
-       * 拿的是点球这一刻的真实现场。
+       * 「在上课」的口径分两层（避免把没有课表的便携版打死）：
+       *  - 有课堂状态源（ClassIsland 实时 / 课表兜底算出有效相位）→ 以 `phase === 'on-class'` 为准；
+       *  - 完全没有状态源（`phase === 'disconnected'`）→ 没有课表可判，
+       *    「检测到对应程序」本身就代表老师正在讲课（沿用兼容模式既有口径）。
        */
       const det = await deps.detector.sampleNow();
       const s = deps.store.getSettings();
-      const demoDetected =
-        det.ppt === true ||
-        (s.detectBoardEnabled === true && (det.seewoWhiteboard === true || det.seewoVisualizer === true));
-      const target = ballTapTarget({ active: deps.activeMode.getState().active, demoDetected });
+      const am = deps.activeMode.getState();
+      const debugOn = s.debugMode?.enabled === true;
+      const allowed = am.subject ? resolveSubjectTriggers(s, am.subject) : [];
+      const programDetected = programDetectedForTap({
+        det,
+        allowed,
+        debugMode: debugOn,
+        debugIncludeWhiteboard: s.debugMode?.includeWhiteboard === true,
+        detectBoardEnabled: s.detectBoardEnabled === true,
+      });
+      /**
+       * fix17：「在上课」只认课表明确给出的 on-class。
+       *
+       * fix16 在「没有课堂状态源」时用 `programDetected` 兜底，等于把「检测到程序」
+       * 直接当成「在上课」——而程序检测本身是「进程在即判演示」，两条放宽叠起来，
+       * 点球几乎必然进实验台。没有课表就是没有「在上课」这个事实，一律回实况窗；
+       * 真要生成题解，老师可以从球面徽标 / 托盘显式打开实验台。
+       */
+      const inClass = am.phase === 'on-class';
+      const target = ballTapTarget({
+        activeModeOn: s.activeMode === true,
+        debugMode: debugOn,
+        inClass,
+        programDetected,
+      });
       if (target === 'live') {
         windows.showLive();
         return;
@@ -621,8 +658,7 @@ export async function handleWindowCommand(
         windows.showLab(labSession ?? localLabSession(deps));
         return;
       }
-      // Valpha-fix16：实验台没开着 → 静默生成（球旁小窗「生成中」，成功才开实验台），不弹大框
-      void silentGenerate(deps);
+      await handleOpenLab(deps);
       return;
     }
     // 显式入口（托盘菜单 / 设置页 / 球面徽标）：直接开实验台，不看主动模式。
@@ -632,7 +668,15 @@ export async function handleWindowCommand(
       return;
     }
     case 'close-lab': {
-      // Valpha-fix8：边栏无边框后没有系统关闭键，收尾只能由渲染层的 × 发起
+      /**
+       * Valpha-fix16：× 是「**叉掉题解并停止**」，不是「收起边栏等会儿再说」。
+       *
+       * 以前这里只有 `windows.closeLab()`（纯 hide），后台的 `runAiScene` 照样跑完，
+       * 几秒后 `sendLabSpec` 把结果推回来，老师刚叉掉的题解又自己弹回来。
+       * 现在先 `cancelLabGeneration()`：abort 在途的模型请求 + 让这一代的所有
+       * 结果推送失效；`windows.closeLab()` 再广播 LAB_STOP 停播放并收起窗口。
+       */
+      cancelLabGeneration();
       deps.windows.closeLab();
       return;
     }
@@ -821,6 +865,54 @@ function visionSizedDataUrl(filePath: string, maxEdge: number = VISION_SHOT_MAX_
 /** 主进程持有当前实验会话；窗口关掉重开按它恢复，不丢老师调过的参数 */
 let labSession: LabSession | null = null;
 
+/* ============================================================ */
+/* Valpha-fix16：题解生成的代次（叉掉题解 = 停止生成 + 不回弹）    */
+/* ============================================================ */
+
+/**
+ * 一次「按题生成」对应一个代次。
+ *
+ * 为什么不只用一个 `AbortController`：abort 只能掐断网络请求，掐不断
+ * 「请求已经返回、结果正在本地校验 / 组装 LabSession」这段同步代码，
+ * 更挡不住 `windows.sendLabSpec()` 把结果推给已经隐藏的窗口。
+ * 所以还要一个单调递增的 `gen`：任何结果在推送前都要对一次代次，
+ * 对不上就整包丢弃。两道闸合起来才是「叉掉并停止」。
+ */
+const labGate = new LabGenerationGate();
+
+/** 开新的一代：先叫停上一代（连点球 / 连点「重新读题」不会叠两次生成） */
+function beginLabGeneration(): LabGenerationTicket {
+  return labGate.begin();
+}
+
+/** 老师叉掉题解：让当前代失效、掐断在途请求、清掉残留会话 */
+function cancelLabGeneration(): void {
+  labGate.cancel();
+  labSession = null;
+}
+
+function labCancelled(): { ok: boolean; message: string } {
+  return { ok: false, message: '已停止按题生成（老师关掉了题解）' };
+}
+
+/**
+ * 唯一的结果出口。
+ *
+ * 代次失效时返回 false，调用方立刻收工 —— 被叉掉的题解绝不会
+ * 因为「模型刚好在那一刻返回」而重新出现在屏幕上。
+ */
+function pushLabSpec(
+  deps: IpcDeps,
+  gen: number,
+  signal: AbortSignal,
+  next: LabSession,
+): boolean {
+  if (!labGate.isLive({ gen, signal })) return false;
+  labSession = next;
+  deps.windows.sendLabSpec(next);
+  return true;
+}
+
 function labSubject(deps: IpcDeps): SubjectKey | null {
   return deps.activeMode.getState().subject;
 }
@@ -874,52 +966,12 @@ async function handleOpenLab(deps: IpcDeps): Promise<void> {
   labSession = pending;
   windows.showLab(pending);
   if (!auto) return;
-  // 读题生成在后台跑，成功就推新场景覆盖；失败只更新提示语，不动当前实验
-  void runAiScene(deps).then((r) => {
-    if (!r.ok) console.info('[ipc][fix6] 按题生成未成功：', r.message);
+  // 读题生成在后台跑，成功就推新场景覆盖；失败只更新提示语，不动当前实验。
+  // fix16：给它一个可被「叉掉题解」中止的代次；取消后不再打印误导性的失败日志。
+  const { gen, signal } = beginLabGeneration();
+  void runAiScene(deps, gen, signal).then((r) => {
+    if (!r.ok && !signal.aborted) console.info('[ipc][fix6] 按题生成未成功：', r.message);
   });
-}
-
-/**
- * Valpha-fix16：点球的**静默生成**路径（只在点球且目标为实验台、且实验台还没开着时走）。
- *
- * 用户原话：「老师点击球后，不要直接弹一个大框出来，要静默生成（可以在球旁边弄一个小窗，
- * 显示生成中，然后失败自动重试几次，不行就提示生成失败）」。
- *
- * 与 `handleOpenLab`（托盘/设置页/徽标等**显式**入口，照常先弹内置实验再后台生成）不同，
- * 这条路径**不先开实验台**：先在球旁推一个「生成中」小窗（setLabGenStatus('start')），
- * 跑 `runAiScene`（内部已带重试），成功才 `showLab`，失败推「生成失败」小窗（failed）。
- * 这样点球那一刻屏幕上只有球 + 一个小提示，不抢老师的 PPT。
- *
- * 加 `genInFlight` 守卫：老师连点球不会并发烧两次视觉模型、两个结果互相覆盖。
- */
-let genInFlight = false;
-async function silentGenerate(deps: IpcDeps): Promise<void> {
-  if (genInFlight) return;
-  genInFlight = true;
-  const { store, windows } = deps;
-  const s = store.getSettings();
-  const hasKey = Boolean(s.diagramApi?.apiKey || s.apiKey || s.visionApi?.apiKey);
-  try {
-    if (!hasKey) {
-      // 没填 Key 真生成不了；按「不要弹大框」的要求，只给球旁一个小窗提示，并留「打开内置实验」入口
-      windows.setLabGenStatus(
-        'failed',
-        '未配置模型密钥：到「设置 → 模型与 API → 图解模型」填好硅基流动等 Key 后，点球即按题生成。点下方「打开内置实验」可先玩预设实验。',
-      );
-      return;
-    }
-    windows.setLabGenStatus('start');
-    const r = await runAiScene(deps);
-    if (r.ok) {
-      windows.setLabGenStatus('done');
-      windows.showLab(labSession ?? localLabSession(deps));
-    } else {
-      windows.setLabGenStatus('failed', r.message);
-    }
-  } finally {
-    genInFlight = false;
-  }
 }
 
 /**
@@ -935,34 +987,220 @@ async function silentGenerate(deps: IpcDeps): Promise<void> {
  * 复合原语），本地 `parseLabSceneSpec({ requireRich: true })` 校验后由 Three.js 解释执行。
  * 两轮都不过就**如实保留当前实验**并告知原因，绝不拿一个不相干的模板冒充「按题生成」。
  * 安全边界：结构/数量/数值/表达式编译/变量白名单 + 无 eval 的表达式解释器。
+ *
+ * Valpha-fix16：`gen` + `signal` 是「题解可叉掉并停止」的接线。老师点 × 时
+ * `cancelLabGeneration()` 会 abort 这个 signal 并让 gen 失效：底层 net.fetch 被真中止、
+ * 每个 await 之后立刻检查（不再做第二轮重试）、所有结果走 `push` 对代次，
+ * 对不上就整包丢弃 —— 绝不出现「题解关掉了，几秒后又自己弹回来」。
  */
-async function runAiScene(deps: IpcDeps): Promise<{ ok: boolean; message: string }> {
-  const { store, windows, ai, screenshot } = deps;
+async function runAiScene(
+  deps: IpcDeps,
+  gen: number,
+  signal: AbortSignal,
+): Promise<{ ok: boolean; message: string }> {
+  const { store, ai, screenshot } = deps;
   const base = labSession ?? localLabSession(deps);
   const s = store.getSettings();
   const hasKey = Boolean(s.diagramApi?.apiKey || s.apiKey || s.visionApi?.apiKey);
+  /** 所有结果推送统一走这里：叉掉题解后，在途结果一律丢弃，不回弹 */
+  const push = (next: LabSession): boolean => pushLabSpec(deps, gen, signal, next);
+  // Vbeta：云端网关优先（开启 + 已登录 + 后台已下发只读配置）。
+  // 用哪条模型路由由服务端按「学科策略 → 账号默认 → 平台兜底」决定，
+  // 桌面端不传模型名、不传任何 Key；本地 diagramApi 没配 Key 也能走云端。
+  const cloudReady = Boolean(s.cloud?.enabled && s.cloud?.token?.trim() && s.cloud?.config);
+  if (cloudReady) {
+    /** 提到 try 外：链路级异常在 catch 里也要算耗时（fix24 失败报告） */
+    const startedAt = Date.now();
+    try {
+      const display = screen.getPrimaryDisplay();
+      const shot = await screenshot.capture(display.id, null);
+      if (signal.aborted) return labCancelled();
+      // 发给云端模型的图缩到 1024 并转 JPEG（与本地同口径，体积与编码时间都大幅下降）
+      const imageUrl = visionSizedDataUrl(shot.path);
+      const subject = base.subject;
+      /**
+       * fix23：稳定的题目键。用截图的 9×8 dHash，而不是「截图 base64 的 SHA-256」——
+       * 后者只要光标/时钟动一下就变，线上实测 4 次生成 4 个不同指纹、缓存命中 0 次。
+       * 这个键同时用于：① 社区优先查询 ② 云端同题缓存 ③ 样本上报。
+       */
+      const questionKey = questionKeyFromScreenshot(shot.path);
+      /** 总耗时预算：视觉模型本来就慢，失败后无条件再等一整轮是老师最能感知的卡顿 */
+      const MAX_TOTAL_MS = 90_000;
+      const MAX_SCENE_TRIES = 2;
+      let parsed: ReturnType<typeof parseLabSceneSpec> | null = null;
+      let lastReason = '模型没有返回内容';
+      let communityHit = false;
+      /** fix24：失败报告的本地累积量。只记枚举与数字，错误原文一个字都不出本机 */
+      let firstError = '';
+      let lastStage: 'cloud_generate' | 'parse_scene' = 'cloud_generate';
+      let failGaps: string[] = [];
+      for (let attempt = 1; attempt <= MAX_SCENE_TRIES; attempt += 1) {
+        if (signal.aborted) return labCancelled();
+        /**
+         * Vbeta / #69：把总预算真正摊到每一轮的「单次超时」上。以前单次写死 60 秒，
+         * 第一轮耗掉 55 秒后第二轮还能再等 60 秒，MAX_TOTAL_MS=90 秒根本兜不住，
+         * 老师实际最坏要等 115 秒。现在剩余多少就只给多少。
+         */
+        const remainingMs = MAX_TOTAL_MS - (Date.now() - startedAt);
+        if (attempt > 1 && remainingMs < 5_000) {
+          lastReason = `上一次生成耗时过长（已用 ${Math.round((Date.now() - startedAt) / 1000)} 秒），不再自动重试`;
+          break;
+        }
+        const attemptTimeoutMs = Math.max(5_000, Math.min(60_000, remainingMs));
+        /**
+         * fix23：`text` 必须是**稳定的题目补充**，不再把整段生成指令发给云端。
+         * 云端 buildMessages 会自己拼 buildSceneUserPrompt；以前桌面端发一整段指令，
+         * 云端又把它当 extra 塞进同一个函数 → 同一份指令出现两遍，第二轮还夹着
+         * 上一轮的失败原因，模型看到的是自相矛盾的两套要求。
+         * 重试的具体缺口走独立的 retryHint（只进提示词、不进缓存指纹）。
+         */
+        const retryHint = attempt === 1 ? '' : [
+          `上一轮被本地校验打回：${lastReason}`,
+          '请逐条修正后重新输出完整 JSON：≥4 实体、≥3 种组件、≥2 条可计算读数且引用 params 里的参数；',
+          '读数用数值表达式（如 2*pi*sqrt(L/g)），不要写方程、等式或选项列表；',
+          '复合原语按约定字段名写，label 只保留 4 个以内。只输出 JSON 对象，不要代码块。',
+        ].join('\n');
+        let scene: unknown = null;
+        let hit = false;
+        try {
+          const r = await ai.cloudComplete({
+            task: 'scene',
+            subject: subject ?? undefined,
+            text: '',
+            imageBase64: imageUrl,
+            questionKey,
+            retryHint: retryHint || undefined,
+            signal,
+            timeoutMs: attemptTimeoutMs,
+          });
+          if (signal.aborted) return labCancelled();
+          scene = r.scene;
+          hit = r.communityHit === true;
+        } catch (err) {
+          if (signal.aborted) return labCancelled();
+          lastReason = errMessage(err);
+          lastStage = 'cloud_generate';
+          if (!firstError) firstError = lastReason;
+          /**
+           * Vbeta / #69：不是所有失败都值得再等一整轮。登录失效、超时、输出被截断、
+           * 主动取消这四类，第二轮的条件和第一轮完全一样，几乎必然同样失败 —— 以前
+           * 无条件 continue，老师要白等第二个 60 秒才知道结果。只有网络抖动
+           * （upstream_error）和「内容不合格走解析回灌」才给第二次机会。
+           */
+          const code = classifyError(lastReason);
+          if (
+            code === 'upstream_auth' || code === 'upstream_timeout' ||
+            code === 'upstream_truncated' || code === 'cancelled'
+          ) {
+            break;
+          }
+          continue;
+        }
+        // 云端已把 JSON 解析成对象；本地再跑一遍「富校验」（≥4 实体 / ≥3 组件 / ≥2 读数引用题目参数）
+        const validated =
+          scene && typeof scene === 'object' ? parseLabSceneSpec(JSON.stringify(scene), { requireRich: true }) : null;
+        if (validated && validated.ok) {
+          parsed = validated;
+          communityHit = hit;
+          break;
+        }
+        // fix23：把**解析层丢弃了什么**也带回给模型，而不只是笼统的一句「不够像实验」。
+        // 线上实测：arc 展开失败、方程被当成非法读数丢掉，模型完全不知道自己错在哪。
+        // 失败结果类型里没有 warnings，所以再做一次宽容解析专门收集丢弃明细（纯本地、无网络）。
+        const lenient = parseLabSceneSpec(JSON.stringify(scene));
+        const dropped = (lenient.ok ? lenient.warnings : [])
+          .filter((w) => /已忽略|丢弃|无法识别|不是数值表达式/.test(w)).slice(0, 3);
+        lastReason = [
+          validated ? validated.reason.slice(0, 260) : '云端未返回可解析的场景 JSON',
+          ...dropped,
+        ].join('；');
+        lastStage = 'parse_scene';
+        failGaps = gapCodesFromReason(lastReason);
+      }
+      if (signal.aborted) return labCancelled();
+      if (!parsed || !parsed.ok) {
+        /** fix24：上报一次结构化失败报告（选通、只含枚举与数字） */
+        void ai.cloudFailureReport({
+          kind: 'scene_generation_failed',
+          stage: lastStage,
+          errorCode: lastStage === 'cloud_generate'
+            ? classifyError(firstError || lastReason)
+            : 'parse_rejected',
+          gapCodes: failGaps,
+          elapsedMs: Date.now() - startedAt,
+          attempt: MAX_SCENE_TRIES,
+          subject: subject ?? undefined,
+        });
+
+        /**
+         * fix25（老师纠正）：**绝不**从共享库抓一份「看起来像 / 同学科」的实验顶替当前题。
+         * 题目的数值、条件、设问可以完全不一样，50% 匹配就替换等于张冠李戴。
+         * 共享库（scene_library 里 visibility=shared 的官方实验）只由老师在场景库里
+         * 主动浏览、手动载入；自动「按题引用」只发生在 communityLookup 的题目指纹
+         * 100% 精确等值命中时（见 ai-service.cloudComplete）。
+         * 生成没成功就如实告知、保留当前实验，明细已由上面的匿名结构化报告留痕。
+         */
+        const message = `云端按题生成没成功，已保留当前实验：${lastReason.slice(0, 160)}`;
+        if (!push({ ...base, source: 'local', note: message, ts: Date.now() })) return labCancelled();
+        return { ok: false, message };
+      }
+      const spec = parsed.spec;
+      const recheck = validateLabSceneSpec(spec);
+      if (!recheck.ok) throw new Error(recheck.reason);
+      const params: Record<string, number> = {};
+      for (const p of spec.params) params[p.key] = p.def;
+      const next: LabSession = {
+        version: 1,
+        experiment: base.experiment,
+        params,
+        source: 'ai',
+        note: communityHit
+          ? `社区里已有这道题的实验「${spec.title}」，直接复用，本次没有调用模型：${spec.brief}`
+          : `云端 AI 按屏幕题目生成了「${spec.title}」：${spec.brief}${parsed.warnings.length ? `（${parsed.warnings.join('；')}）` : ''}`,
+        subject: base.subject,
+        ts: Date.now(),
+        scene: spec,
+      };
+      if (!push(next)) return labCancelled();
+      return { ok: true, message: communityHit ? `已从社区复用「${spec.title}」（未调用模型）` : `云端已按题目生成「${spec.title}」` };
+    } catch (err) {
+      if (signal.aborted) return labCancelled();
+      /** fix24：链路级异常（截图 / 校验 / 开窗）也留一条匿名结构化报告 */
+      void ai.cloudFailureReport({
+        kind: 'scene_generation_failed',
+        stage: 'open_lab',
+        errorCode: classifyError(errMessage(err)),
+        elapsedMs: Date.now() - startedAt,
+        attempt: 0,
+        subject: base.subject ?? undefined,
+      });
+      // 云端真出错了：如实告知，不静默冒充本地（避免「白屏 + 无任何反馈」）
+      const message = `云端按题生成失败：${errMessage(err)}（可关闭云端网关改用本地模型）`;
+      if (!push({ ...base, source: 'local', note: message, ts: Date.now() })) return labCancelled();
+      return { ok: false, message };
+    }
+  }
   if (!hasKey) {
     const message = '没填 API Key，已保留内置实验（到「设置 → 模型与 API」填好后可再试）';
-    const next: LabSession = { ...base, source: 'local', note: message, ts: Date.now() };
-    labSession = next;
-    windows.sendLabSpec(next);
+    if (!push({ ...base, source: 'local', note: message, ts: Date.now() })) return labCancelled();
     return { ok: false, message };
   }
   try {
     const display = screen.getPrimaryDisplay();
     const shot = await screenshot.capture(display.id, null);
+    if (signal.aborted) return labCancelled();
     // Valpha-fix11：发给模型的图缩到 1024 并转 JPEG —— 体积与视觉编码时间都大幅下降
     const subject = base.subject;
     // 带错误反馈的重试：模型第一次输出若校验不过（吐纯文本 / 漏引号 / 未声明变量 / 截断），
     // 把确切原因回灌给它再生成一次；若是「超时」这类调用层失败，第二轮换 768 小图再试。
     // 这层与 lab-scene.ts 的「同义词容错 + 丢坏物体 + 自动补参 + 截断补齐」配合，
     // 从根上消灭「三道题三个不同错误」。
-    // Valpha-fix16：提到 3 次（每次失败原因回灌模型重画），满足用户「失败自动重试几次」。
-    const MAX_SCENE_TRIES = 3;
+    const MAX_SCENE_TRIES = 2;
     let parsed: ReturnType<typeof parseLabSceneSpec> | null = null;
     let lastReason = '模型没有返回内容';
     let imageUrl = visionSizedDataUrl(shot.path);
     for (let attempt = 1; attempt <= MAX_SCENE_TRIES; attempt += 1) {
+      if (signal.aborted) return labCancelled();
       const userText =
         attempt === 1
           ? buildSceneUserPrompt(subject ? SUBJECT_LABEL[subject] : null, '')
@@ -989,8 +1227,11 @@ async function runAiScene(deps: IpcDeps): Promise<{ ok: boolean; message: string
           LAB_AI_TIMEOUT_MS,
           // fix4：图解 / 实验生成走独立的 diagram 模态（设置页可单独填 Key 与模型）
           'diagram',
+          signal,
         );
+        if (signal.aborted) return labCancelled();
       } catch (err) {
+        if (signal.aborted) return labCancelled();
         // 超时 / 网络等调用层失败：记录原因；第二轮换更小的 768 图重试，而不是直接甩错
         lastReason = errMessage(err);
         if (attempt < MAX_SCENE_TRIES) imageUrl = visionSizedDataUrl(shot.path, 768);
@@ -1010,11 +1251,10 @@ async function runAiScene(deps: IpcDeps): Promise<{ ok: boolean; message: string
 
     // 两轮都没生成出合格场景：**如实保留当前可玩实验**，不切模板、不冒充按题生成。
     // 老师看到的是「没成功 + 确切原因」，而不是一个换了标题的不相干实验。
+    if (signal.aborted) return labCancelled();
     if (!parsed || !parsed.ok) {
       const message = `按题生成没成功，已保留当前实验：${lastReason.slice(0, 160)}`;
-      const next: LabSession = { ...base, source: 'local', note: message, ts: Date.now() };
-      labSession = next;
-      windows.sendLabSpec(next);
+      if (!push({ ...base, source: 'local', note: message, ts: Date.now() })) return labCancelled();
       return { ok: false, message };
     }
     const spec = parsed.spec;
@@ -1033,14 +1273,12 @@ async function runAiScene(deps: IpcDeps): Promise<{ ok: boolean; message: string
       ts: Date.now(),
       scene: spec,
     };
-    labSession = next;
-    windows.sendLabSpec(next);
+    if (!push(next)) return labCancelled();
     return { ok: true, message: `已按题目生成「${spec.title}」` };
   } catch (err) {
+    if (signal.aborted) return labCancelled();
     const message = `按题生成没成功，已保留当前实验：${errMessage(err)}`;
-    const next: LabSession = { ...base, source: 'local', note: message, ts: Date.now() };
-    labSession = next;
-    windows.sendLabSpec(next);
+    if (!push({ ...base, source: 'local', note: message, ts: Date.now() })) return labCancelled();
     return { ok: false, message };
   }
 }
@@ -2383,6 +2621,54 @@ export function registerIpc(deps: IpcDeps): void {
   const consentTick: NodeJS.Timeout = setInterval(evaluateConsent, CONSENT_TICK_MS);
   if (typeof consentTick.unref === 'function') consentTick.unref();
 
+  /**
+   * fix20 / F：点球判据诊断带。
+   *
+   * 只读同一份运行时真值（sampleNow + activeMode.getState + ballTapTarget），
+   * 与「点球那一刻」用的是完全相同的一套判定，绝不另算一套导致诊断带撒谎。
+   * 开关默认关闭 → 回调第一行就 return，平时零采样、零广播、不打扰课堂。
+   */
+  const ballDiagTick: NodeJS.Timeout = setInterval(() => {
+    if (deps.store.getSettings().ballDiagStrip !== true) return;
+    void (async () => {
+      try {
+        const det = await deps.detector.sampleNow();
+        const s = deps.store.getSettings();
+        const am = deps.activeMode.getState();
+        const debugOn = s.debugMode?.enabled === true;
+        const allowed = am.subject ? resolveSubjectTriggers(s, am.subject) : [];
+        const programDetected = programDetectedForTap({
+          det,
+          allowed,
+          debugMode: debugOn,
+          debugIncludeWhiteboard: s.debugMode?.includeWhiteboard === true,
+          detectBoardEnabled: s.detectBoardEnabled === true,
+        });
+        const inClass = am.phase === 'on-class';
+        const target = ballTapTarget({
+          activeModeOn: s.activeMode === true,
+          debugMode: debugOn,
+          inClass,
+          programDetected,
+        });
+        const payload: BallDiagPayload = {
+          slideshow: det.slideshow === true,
+          inClass,
+          probeOk: typeof det.probeOk === 'boolean' ? det.probeOk : null,
+          programDetected,
+          activeModeOn: s.activeMode === true,
+          debugMode: debugOn,
+          target,
+          at: Date.now(),
+        };
+        windows.broadcast(IPC.BALL_DIAG, payload);
+      } catch {
+        // 诊断带读不到就算了，绝不因为一次采样失败影响任何主流程
+      }
+    })();
+  }, 2_000);
+  if (typeof ballDiagTick.unref === 'function') ballDiagTick.unref();
+
   // —— 快捷键：启动路径上**唯一**一次注册 + 结果广播（决策 #49）——
   // 用 setImmediate 落到本轮启动之后：此时 store 已完成 init、settings 已是盘上的真值。
   // main.ts 那份重复的 registerShortcuts 已删除，所以「unregisterAll → 注册四条 → 广播」
@@ -2483,9 +2769,107 @@ export function registerIpc(deps: IpcDeps): void {
   });
 
   /** Valpha-fix6：老师在实验台里主动点「让 AI 读题生成实验」，才截屏 + 调模型（与点球的自动生成共用 runAiScene） */
-  ipcMain.handle(IPC.LAB_AI_PICK, async (): Promise<{ ok: boolean; message: string }> =>
-    runAiScene(deps),
+  ipcMain.handle(IPC.LAB_AI_PICK, async (): Promise<{ ok: boolean; message: string }> => {
+    // fix16：「重新读题」也开新代，同样能被 × 中止，且不叠加在自动生成之上
+    const { gen, signal } = beginLabGeneration();
+    return runAiScene(deps, gen, signal);
+  });
+
+  /** Vbeta/fix19 云端：账号密码登录 / 后台只读配置 / 登录态 / 用量快照 / 登出（令牌只存在主进程 settings.cloud.token） */
+  ipcMain.handle(IPC.CLOUD_LOGIN, (_e, args: { username: string; password: string }): Promise<CloudLoginResult> =>
+    deps.ai.cloudLogin(args ?? { username: '', password: '' }),
   );
+  ipcMain.handle(IPC.CLOUD_REGISTER, (
+    _e,
+    args: { username: string; password: string; displayName?: string },
+  ): Promise<CloudLoginResult> =>
+    deps.ai.cloudRegister(args ?? { username: '', password: '' }),
+  );
+  ipcMain.handle(IPC.CLOUD_CONFIG, (): Promise<CloudRuntimeConfig | null> => deps.ai.cloudConfig());
+  ipcMain.handle(IPC.CLOUD_STATUS, (): Promise<CloudAccountInfo> => deps.ai.cloudStatus());
+  /** fix19：只读用量快照，主进程带令牌请求，渲染层拿不到 JWT，也不落盘 */
+  ipcMain.handle(IPC.CLOUD_USAGE, (): Promise<CloudUsage | null> => deps.ai.cloudUsage());
+  /** fix20：跨设备同步（主进程组装载荷）与选通遥测，令牌同样不出主进程 */
+  ipcMain.handle(
+    IPC.CLOUD_SYNC,
+    (_e, args: { action?: string; payload?: unknown }): Promise<CloudSyncResult> =>
+      deps.ai.cloudSync(args?.action === 'pull' ? 'pull' : 'push', args?.payload),
+  );
+  ipcMain.handle(
+    IPC.CLOUD_REPORT,
+    (_e, payload: CloudReportPayload): Promise<{ ok: boolean }> => deps.ai.cloudReport(payload),
+  );
+  /** fix23：撤回社区贡献。匿名 ID 只在主进程生成/保存，渲染层只拿到删除条数 */
+  ipcMain.handle(
+    IPC.CLOUD_COMMUNITY_WITHDRAW,
+    (): Promise<number> => deps.ai.communityWithdraw(),
+  );
+  /** fix20 / B：云端场景库列表（只读摘要，令牌不出主进程） */
+  ipcMain.handle(IPC.CLOUD_SCENES, (): Promise<CloudSceneList> => deps.ai.cloudScenes());
+  /** fix21 / 校本知识库：我的资料列表（只读摘要，令牌不出主进程） */
+  ipcMain.handle(IPC.CLOUD_KNOWLEDGE, (): Promise<CloudKnowledgeList> => deps.ai.cloudKnowledge());
+  /**
+   * fix21 / D：下载更新包。
+   *
+   * 三条边界（与 updater.ts 一致）：
+   * ① **不静默安装** —— 只下载到「下载/AiBAR-更新」，然后提示老师自己双击；
+   * ② **必须校验 sha256** —— 对不上就删掉，绝不把来路不明的 exe 留在电脑上；
+   * ③ 进度通过 IPC.UPDATE_PROGRESS 广播给所有窗口。
+   */
+  ipcMain.handle(
+    IPC.UPDATE_DOWNLOAD,
+    async (_e, manifest: UpdateManifest): Promise<{ ok: boolean; path?: string; message: string }> => {
+      const token = deps.store.getSettings().cloud?.token?.trim() ?? '';
+      const baseUrl = deps.store.getSettings().cloud?.baseUrl?.trim() || undefined;
+      const onProgress = (p: UpdateProgress): void => {
+        windows.broadcast(IPC.UPDATE_PROGRESS, p);
+      };
+      try {
+        return await downloadUpdate(manifest, onProgress, baseUrl || (token ? undefined : undefined));
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err ?? '下载失败');
+        onProgress({ state: 'error', received: 0, total: 0, percent: 0, error: 'unknown', message });
+        return { ok: false, message };
+      }
+    },
+  );
+  /**
+   * fix20 / B：把云库里的一个场景载入实验台。
+   *
+   * 渲染层只传 id；主进程去云端取正文 → 本地跑一遍富校验（与「AI 按题生成」同一套
+   * validateLabSceneSpec，不另写一套判断）→ 组装 LabSession → 打开实验台。
+   * 校验不过就如实报错，绝不把一份坏场景塞进窗口里白屏。
+   */
+  ipcMain.handle(IPC.LAB_OPEN_SCENE, async (_e, id: number): Promise<{ ok: boolean; message: string }> => {
+    const sceneId = Number(id);
+    if (!Number.isFinite(sceneId) || sceneId <= 0) {
+      return { ok: false, message: '场景编号不对' };
+    }
+    const raw = await deps.ai.cloudSceneBody(sceneId);
+    if (!raw || typeof raw !== 'object') {
+      return { ok: false, message: '这个场景取不到了（可能已被删除，或云端没登录）' };
+    }
+    const checked = validateLabSceneSpec(raw);
+    if (!checked.ok) return { ok: false, message: `这个场景存的是坏的：${checked.reason}` };
+    const spec = checked.spec;
+    const params: Record<string, number> = {};
+    for (const p of spec.params) params[p.key] = p.def;
+    const subject = deps.activeMode.getState().subject;
+    const next: LabSession = {
+      version: 1,
+      experiment: 'ai',
+      params,
+      source: 'ai',
+      note: `从云端场景库载入「${spec.title}」：${spec.brief}`,
+      subject: subject ?? (spec.subject as SubjectKey | null),
+      ts: Date.now(),
+      scene: spec,
+    };
+    labSession = next;
+    deps.windows.showLab(next);
+    return { ok: true, message: `已载入「${spec.title}」` };
+  });
+  ipcMain.handle(IPC.CLOUD_LOGOUT, (): Promise<void> => deps.ai.cloudLogout());
 
   ipcMain.handle(IPC.SETTINGS_SET, async (_e, patch: Record<string, unknown>) => {
     const next = await store.updateSettings(patch as never);
@@ -2682,7 +3066,7 @@ export function registerIpc(deps: IpcDeps): void {
    *
    * 流程：弹保存对话框（默认文件名带本地日期）→ 采集环境/配置/错误日志 → 打成 zip 落盘 → 返回路径。
    *
-   * 三条硬约束：
+   * 三条实现约束：
    * ① 用户取消 → 返回 null（渲染层据此提示「已取消」，不算失败）；
    * ② 失败**必须**在主进程捕获并返回 null——绝不让渲染层收到 unhandled rejection
    *    （那会让设置窗直接白屏，用户连「为什么没导出」都看不到）；

@@ -1,0 +1,19 @@
+{
+  "version": "Valpha-fix22",
+  "notes": "缺陷清零：换 AI 服务商自动清空旧 Key（两家 Key 不通用）、课堂只读下改设置改为明确报错不再谎报成功、「当前这节课」三处口径统一；实验台截图现带读数卡（周期/振幅/时刻直接印在图上）、枚举参数不再「选了 A 画面是 B」、新增恢复默认参数 / 复制读数 / 键盘快捷键",
+  "releasedAt": "2026-11-09",
+  "channel": "stable",
+  "downloadUrl": "/releases/AiBAR-Setup-Valpha-fix22.exe",
+  "sources": [
+    "https://gitee.com/AIBAR/AiBAR/releases/download/Valpha-fix22/AiBAR-Setup-Valpha-fix22.exe",
+    "https://github.com/AIBAR/AiBAR/releases/download/Valpha-fix22/AiBAR-Setup-Valpha-fix22.exe",
+    "/releases/AiBAR-Setup-Valpha-fix22.exe"
+  ],
+  "mirrors": [
+    "https://github.com/AIBAR/AiBAR/releases/download/Valpha-fix22/AiBAR-Setup-Valpha-fix22.exe",
+    "/releases/AiBAR-Setup-Valpha-fix22.exe"
+  ],
+  "sha256": "b5f7578df1691977f367dd055ac94a047f0633d43eb9f18f1e9610548362c7c3",
+  "size": 96078112,
+  "url": "/console/"
+}

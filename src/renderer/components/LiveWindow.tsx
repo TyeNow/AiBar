@@ -31,17 +31,12 @@ import { HistoryDrawer } from './HistoryDrawer';
 import { ReadLaterPanel } from './ReadLaterPanel';
 import { TimelinePanel } from './TimelinePanel';
 import { TeachingPanel } from '../teaching/TeachingPanel';
-import { useTeachingStore } from '../teaching/teaching-store';
 import { IconNew, IconPin, IconSettings, IconClose, IconSearch, IconTrash, IconUndo } from './Icons';
 import { Brand } from './Brand';
 import {
-  CLASS_ACTION_COLLAPSE_MS,
-  CLASS_ACTION_COMMAND,
   LIVE_EXPAND_WIDTH,
   clampScrollTop,
   resolveLiveLayout,
-  shouldCollapseOnClassAction,
-  type LiveClassAction,
 } from './live-layout';
 import './LiveWindow.css';
 
@@ -125,7 +120,7 @@ function writeStoredSize(width: number, height: number): void {
   try {
     window.localStorage.setItem(SIZE_KEY, JSON.stringify({ width, height }));
   } catch {
-    /* 隐私模式 / 配额异常：忽略，不影响功能 */
+    /* 隐私模式 / 本地存储不可用：忽略，不影响功能 */
   }
 }
 
@@ -261,8 +256,9 @@ export function LiveWindow(): JSX.Element {
    */
   const [pinned, setPinned] = useState(true);
   /**
-   * V1.3.1 浮层面板统一互斥：课堂 / 待读堆 / 提问时间轴三者几何完全相同（.tp-root 绝对定位），
-   * 以前各自持有 state，会同时渲染多个叠在一起。现统一收敛到 ui-store 的 activePanel。
+   * 浮层面板统一互斥：待读堆 / 提问时间轴几何完全相同（.tp-root 绝对定位），
+   * 以前各自持有 state，会同时渲染多个叠在一起，现统一收敛到 ui-store 的 activePanel。
+   * Vbeta：教学面板改为自带 store、由命令面板打开，不再参与 activePanel 互斥。
    */
   const activePanel = useUiStore((s) => s.activePanel);
   const togglePanel = useUiStore((s) => s.togglePanel);
@@ -330,35 +326,15 @@ export function LiveWindow(): JSX.Element {
   }, [layout.split]);
 
   /**
-   * R03：课堂类按钮（上课 / 下课 / 课堂面板入口）点完把实况窗收起来。
+   * Vbeta：实况窗顶部的「课堂」chip 已按老师要求删除，连带这套
+   * `aibar:live:class-action` → 180ms 后收窗的机制一起下线（全项目查过，
+   * 除了那个 chip 没有任何地方 dispatch 过这个事件，留着只是死代码）。
    *
-   * 为什么是「收起」而不是「关闭」：老师开始上课时不该有一张半屏的窗口挡在课件上，
-   * 但 AI 要一直在——收起后回到球态 / 迷你态，`close-live` 只是 hide，不销毁窗口，
-   * 再展开时栏位与滚动位置都还是刚才那份（状态全在 store / ref 里）。
-   *
-   * 180ms 是「让老师看见自己点中了」与「别挡着上课」之间的折中：
-   * 立刻收会让人怀疑是不是点错了，超过 200ms 又会在投屏上明显拖一下。
+   * 教学面板没删：需要「课堂纪要 / 讲解卡 / 板书」的老师从命令面板搜「课堂纪要」
+   * 直接打开（useTeachingStore.openPanel('minutes')），不再占实况窗顶部黄金位。
+   * 收窗规则 `shouldCollapseOnClassAction` 仍留在 live-layout.ts 供纯函数单测覆盖，
+   * 将来若真有「上课」按钮要复用，拿回去即可。
    */
-  const runClassAction = useCallback((action: LiveClassAction): void => {
-    if (!shouldCollapseOnClassAction(action)) return;
-    window.setTimeout(() => {
-      void window.aibar.window.command(CLASS_ACTION_COMMAND);
-    }, CLASS_ACTION_COLLAPSE_MS);
-  }, []);
-
-  /**
-   * 给「上课 / 下课」这类按钮留的通用入口：
-   * 它们住在别的组件里（TeachingPanel / SchedulePanel），不该为了收个窗去 import LiveWindow 的私有函数。
-   * 谁调用，谁 dispatch 一个 `aibar:live:class-action` 事件即可；合法值见 live-layout.ts 的 LiveClassAction。
-   */
-  useEffect(() => {
-    const onAction = (e: Event): void => {
-      const detail = (e as CustomEvent<{ action?: LiveClassAction }>).detail;
-      if (detail?.action) runClassAction(detail.action);
-    };
-    window.addEventListener('aibar:live:class-action', onAction as EventListener);
-    return () => window.removeEventListener('aibar:live:class-action', onAction as EventListener);
-  }, [runClassAction]);
 
   // —— V1.6 缩放热区状态 ——
   const [resizing, setResizing] = useState(false);
@@ -375,16 +351,10 @@ export function LiveWindow(): JSX.Element {
   }, []);
 
   /**
-   * V1.3.1 课堂面板与另两个浮层面板互斥：TeachingPanel 自带 store，
-   * 这里把它与 activePanel 同步——切到别的面板时自动收起课堂，反之亦然。
+   * Vbeta：教学面板不再挂 activePanel。它自带 store，由命令面板的「课堂纪要」
+   * 直接 openPanel('minutes') 打开、自己的关闭按钮收起；与「待读堆 / 时间轴」
+   * 这两个互斥浮层解耦（几何上仍是同一个 .tp-root，但同时只会有其一被打开）。
    */
-  useEffect(() => {
-    const want = activePanel === 'teaching';
-    const st = useTeachingStore.getState();
-    if (want && !st.open) st.openPanel();
-    if (!want && st.open) st.closePanel();
-  }, [activePanel]);
-
   // 启动恢复上次尺寸（仅当与当前窗口尺寸不一致时才下发，避免无谓 IPC）
   useEffect(() => {
     const saved = readStoredSize();
@@ -464,7 +434,6 @@ export function LiveWindow(): JSX.Element {
         overlay={overlay}
         pinned={pinned}
         scrollRef={sideScrollRef}
-        onClassAction={runClassAction}
         onToggleCollapse={toggleSidebar}
         onCollapse={collapseSidebar}
         onTogglePin={() => {
@@ -572,7 +541,6 @@ function LiveSidebar({
   overlay,
   pinned,
   scrollRef,
-  onClassAction,
   onToggleCollapse,
   onCollapse,
   onTogglePin,
@@ -587,8 +555,6 @@ function LiveSidebar({
    *  写成 `| null` 会让整个 RefObject 变宽从而不被接受（TS2322）。
    *  `.current` 本身仍然是 `HTMLDivElement | null`，判空逻辑不受影响。 */
   scrollRef: RefObject<HTMLDivElement>;
-  /** R03：课堂类动作（打开课堂面板）——点完实况窗会在 180ms 后收起 */
-  onClassAction: (action: LiveClassAction) => void;
   onToggleCollapse: () => void;
   onCollapse: () => void;
   onTogglePin: () => void;
@@ -619,8 +585,19 @@ function LiveSidebar({
   const locked = settings?.classroomMode === true;
   const isDark = document.documentElement.dataset.theme === 'dark';
 
-  function onDelete(s: SessionSummary): void {
-    void removeSession(s.id);
+  /**
+   * fix22：删除失败时**不要**弹「已删除」撤销条。
+   *
+   * 旧实现无条件 `setRestorable(...)`，于是删除失败（写不进回收站）时，
+   * 界面一边弹红色「删除失败」，一边又弹「已删除《X》」的撤销条——自相矛盾。
+   * 老师点「撤销」恢复的还是一条根本没删掉的会话。
+   *
+   * `removeSession` 用返回值表达成败（true = 真删了），这里按返回值决定要不要给撤销条，
+   * 与历史抽屉（HistoryDrawer.onDelete）的写法保持一致。
+   */
+  async function onDelete(s: SessionSummary): Promise<void> {
+    const ok = await removeSession(s.id);
+    if (!ok) return;
     setRestorable({ id: s.id, title: s.title });
     window.setTimeout(() => {
       setRestorable((cur) => (cur && cur.id === s.id ? null : cur));
@@ -701,7 +678,7 @@ function LiveSidebar({
               if (overlay) onCollapse();
             }}
             onPin={() => void togglePin(s.id)}
-            onDelete={() => onDelete(s)}
+            onDelete={() => void onDelete(s)}
           />
         ))}
         {otherSessions.length > 0 && (
@@ -719,7 +696,7 @@ function LiveSidebar({
               if (overlay) onCollapse();
             }}
             onPin={() => void togglePin(s.id)}
-            onDelete={() => onDelete(s)}
+            onDelete={() => void onDelete(s)}
           />
         ))}
         {filtered.length === 0 && !collapsed && <div className="live-side-empty">没有匹配的会话</div>}
@@ -744,23 +721,9 @@ function LiveSidebar({
           >
             待读{readLaterCount > 0 ? ` ${readLaterCount}` : ''}
           </button>
-          {/* R03：课堂面板入口属于「课堂类按钮」——点完把实况窗收起来，
-              老师在课上要的是球和课件，不是一张盖住半屏的对话窗。 */}
-          <button
-            className="live-chip"
-            data-on={activePanel === 'teaching'}
-            data-live-class-action="open-teaching"
-            title="课堂（教学面板）· 打开后窗口会先收起"
-            onClick={() => {
-              // 先收侧栏（含持久化），再触发 180ms 后收整窗：收侧栏必须在收窗之前发生，
-              // 否则窗口一 hide，这次折叠就看不见了。
-              onCollapse();
-              togglePanel('teaching');
-              onClassAction('open-teaching');
-            }}
-          >
-            课堂
-          </button>
+          {/* Vbeta：原「课堂」chip 已删除。老师反馈这个选项低效——它打开的是一整套
+              5 页签教学面板，却占着实况窗顶部最显眼的位置，点完还要把整窗收起来。
+              改成从命令面板搜「课堂纪要」直达，需要的人找得到，不需要的人不被打扰。 */}
         </div>
 
         <button

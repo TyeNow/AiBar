@@ -12,6 +12,7 @@
  * 以后要改这个逻辑，改这里一处即可；测试会跟着一起变红。
  */
 import type { ScheduleState } from '../shared/types';
+import { currentSubjectOf as sharedCurrentSubjectOf } from '../shared/schedule-current';
 import type { SubjectKey } from '../shared/types';
 
 /**
@@ -42,32 +43,14 @@ import type { SubjectKey } from '../shared/types';
  * @returns 当前科目的 SubjectKey；当前没有正在上的节次时返回 null
  */
 export function currentSubjectOf(st: ScheduleState): SubjectKey | null {
-  const slotIdx = st.states.findIndex((x) => x === 'current');
-  if (slotIdx >= 0) {
-    const hit = st.today[slotIdx];
-    if (hit) return hit.subject ?? null;
-  }
   /**
-   * `states` 里没有 'current' ⇒ **此刻没有正在上的节次**，返回 null。
+   * fix22：实现已移到 `src/shared/schedule-current.ts`，这里只做转发。
    *
-   * ⚠️ 这里绝不能再去用 `currentIndex` 找 —— `currentIndex` 是「课表里第几节课」，
-   * 它在课间/放学时依然保留着上一节课的值（`schedule-service.ts` 只在
-   * `currentIndex > 0` 时用它推 phase，不会在课上结束时清零）。
-   * 所以「states 没有 current」却用 currentIndex 去找，会得到**上一节课的科目** ——
-   * 正是本次要修的那个缺陷的同源错误，只是换了个入口。
-   *
-   * 唯一例外：`states` 与 `today` 长度不一致（脏数据）时，`states` 不可信，
-   * 这时退回到按节次号找（`renderer/features/schedule/logic.ts` 同一套双保险）。
+   * 原因：渲染层有三处也在「取当前科目」（设置页摘要 / 课堂纪要 / 悬浮球文科听声），
+   * 各自写着按 currentIndex 找的口径，结果会显示上一节课或错科目。
+   * 提到 shared 后，主进程与渲染层 require 的是**同一份实现**，谁也跑不掉。
    */
-  if (st.states.length !== st.today.length) {
-    if (st.currentIndex > 0) {
-      const byIndex = st.today.find((l) => l.index === st.currentIndex);
-      if (byIndex) return byIndex.subject ?? null;
-      const byPos = st.today[st.currentIndex - 1];
-      if (byPos) return byPos.subject ?? null;
-    }
-  }
-  return null;
+  return sharedCurrentSubjectOf(st);
 }
 
 /**

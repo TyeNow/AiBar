@@ -97,6 +97,26 @@ export function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, '');
 }
 
+/**
+ * 两个接口地址是否「同源」（同一家服务商）。
+ *
+ * 用途：**不许把 A 家的 API Key 发给 B 家**。
+ * DeepSeek 与 OpenAI 的 Key 不通用；发过去既是误导性的 401，
+ * 也等于把老师的 Key 交出去了。主进程（ai-service.ts）与渲染层（设置页换预设）
+ * 共用这一份判定，避免两处口径不一致。
+ *
+ * 判定口径：URL 的 `origin`（协议 + 主机 + 端口）完全相同。
+ * 解析失败时退化成「归一化后字符串相等」——**更保守**：
+ * 宁可认为不同源（让用户重填 Key），也不误判成同源（把 Key 发出去）。
+ */
+export function sameOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return normalizeBaseUrl(a) === normalizeBaseUrl(b);
+  }
+}
+
 /** 按 ID 查找预设；找不到返回 undefined */
 export function findProviderPreset(id: string): ProviderPreset | undefined {
   return PROVIDER_PRESETS.find((p) => p.id === id);

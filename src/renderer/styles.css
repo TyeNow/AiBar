@@ -1144,7 +1144,111 @@ body {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+
+/* =============================================================
+ * fix21 · 设置页视觉打磨（只动观感，不动功能与契约）
+ * -------------------------------------------------------------
+ * 打磨前的实际观感（截图核对）：
+ *   ① 行与行之间只有一根 hairline，鼠标移上去完全不知道「这一行能点」；
+ *   ② 组标题（classisland-section）与正文同字号同色，层级几乎看不出来；
+ *   ③ 说明文字（--fs-2 / --text-3）压在控件右边，两者基线不齐，读起来像两段拼贴；
+ *   ④ 整页行距均匀，没有「这是一组」「这是另一组」的呼吸感。
+ * 这一层不新增任何 DOM 结构，只在已有类上补：
+ *   · 行的悬停底色（把「可交互」这件事说出来）；
+ *   · 组标题改成「小标签」样式（字距 + 颜色 + 分隔线），与正文拉开一级；
+ *   · 说明文字与控件的垂直对齐交给 flex（align-items: center 已就位），
+ *     这里只把控件侧的次要文字也压到同一基线。
+ * ============================================================= */
+
+/* ① 行悬停反馈：只有「可交互的行」给反馈（Toggle / 字段行），
+   纯展示行（.api-status-row、提示段落）不给，免得整页到处都在亮。 */
+.settings-root .set-toggle:hover,
+.settings-root .set-field:hover {
+  background: var(--surface-2);
+  border-radius: var(--r-chip);
+  box-shadow: 0 0 0 4px var(--surface-2);
+}
+/* 悬停底色要盖住分隔线，否则底色被线切开像两段 */
+.settings-root .set-toggle,
+.settings-root .set-field {
+  transition: background var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+
+/* ② 组标题：小标签样式 —— 字距拉开、色号退到二级、加一条短横线做视觉锚点。
+   原来它只是「加粗一点的黑字」，和正文里的 .set-label 长得几乎一样。 */
+.settings-root .classisland-section {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  padding: var(--sp-1) 0 var(--sp-2);
+  font-size: var(--fs-2);
+  font-weight: 600;
+  letter-spacing: .12em;
+  color: var(--text-2);
+  text-transform: none;
+}
+.settings-root .classisland-section::before {
+  content: '';
+  flex: none;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: .8;
+}
+/* 标题右侧留一条细线，把标题和下面的内容明确分开 */
+.settings-root .classisland-section::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--hairline);
+}
+
+/* ③ 组标题之后的第一个元素不要再顶那么开（标题已经提供了呼吸） */
+.settings-root .classisland-section + .set-toggle,
+.settings-root .classisland-section + .set-field {
+  margin-top: 0;
+}
+
+/* ④ 说明文字（--text-3）在浅色底上偏淡，提到 --text-2 一档更易读；
+   但仍比标题弱，层级不塌。 */
+.settings-root .set-desc { color: var(--text-2); }
+
 .settings-note { font-size: var(--fs-3); color: var(--text-3); margin: 0 0 8px; }
+
+/* fix21 · .set-select 此前**根本没有样式**（全项目只有一处用到它），
+   于是这个下拉框是浏览器默认外观：系统灰底、字号不跟随 --fs-*、
+   高度与旁边的 .text-input 不齐，深色主题下更是白得刺眼。
+   这里补一套与 .text-input 同规格的样式，深浅主题都跟随令牌。 */
+.set-select {
+  width: 100%;
+  max-width: 320px;
+  height: 30px;
+  padding: 0 28px 0 9px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-input);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: var(--fs-3);
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  /* 原生下拉的箭头在深色底上几乎看不见，这里自己画一个跟随 --text-2 的箭头 */
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 14px) 13px, calc(100% - 9px) 13px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  transition: border-color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+}
+.set-select:hover { border-color: var(--accent); }
+.set-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .set-row {
   display: flex;
   align-items: center;
@@ -1161,6 +1265,70 @@ body {
   gap: 12px;
   padding: 12px 4px;
   border-bottom: 1px solid var(--hairline);
+}
+/* 竖排字段（fix21）：标签 / 控件 / 说明各占一行，说明紧跟控件而不是飘到最右 */
+.set-field-stack {
+  display: block;
+  padding: 12px 4px;
+}
+.set-field-stack .set-label { display: block; margin-bottom: 7px; }
+.set-field-stack .set-select { max-width: 100%; }
+.set-field-stack .settings-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-2);
+  line-height: 1.5;
+}
+
+/* fix21 · 更新下载进度条（真实字节数驱动，不是假动画） */
+.update-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 8px 4px 0;
+}
+.update-progress-bar {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.update-progress-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width var(--dur-2) var(--ease);
+}
+.update-progress-bar i[data-state='verifying'] { background: var(--status-warn); }
+.update-progress-bar i[data-state='done'] { background: var(--status-ok); }
+.update-progress-bar i[data-state='error'] { background: var(--status-danger); }
+.update-progress-text {
+  flex: 0 0 auto;
+  font-size: var(--fs-2);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* fix21 · 云端账号卡：把「登录状态 + 身份 + 操作」收成一张卡。
+   此前是「标签 | 状态胶囊」一行 + 下一行两个右对齐链接，状态与操作分离、
+   按钮浮在右下角，读起来像两段不相干的东西。 */
+.cloud-account-card {
+  margin: var(--sp-2) 0;
+  padding: 11px 13px 9px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-chip);
+  background: var(--surface-2);
+}
+.cloud-account-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.cloud-account-card .api-actions {
+  justify-content: flex-start;
+  padding: 6px 0 0;
 }
 .set-toggle {
   display: flex;

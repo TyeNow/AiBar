@@ -69,8 +69,13 @@ const SETTINGS_SHELL_PATH = path.join(PROJECT_ROOT, 'src', 'renderer', 'componen
  * @returns {{ entries: Array<{id:string,group:string,label:string,defaultVisible:boolean}>, duplicates: string[] }}
  */
 function parseRegistry(src) {
+  /*
+   * Vbeta：label 与 defaultVisible 之间新增了 description / wiredTo 两个字段。
+   * 用 [^\n]*? 容忍同一行里的任意中间字段，但**不许跨行**——
+   * 跨行会把相邻两条登记项吞成一条，反而漏报。
+   */
   const re =
-    /id:\s*'([^']+)'\s*,\s*group:\s*'([^']+)'\s*,\s*label:\s*'([^']+)'\s*,\s*defaultVisible:\s*(true|false)/g;
+    /id:\s*'([^']+)'\s*,\s*group:\s*'([^']+)'\s*,\s*label:\s*'([^']+)'[^\n]*?defaultVisible:\s*(true|false)/g;
   const entries = [];
   let m;
   while ((m = re.exec(src)) !== null) {

@@ -35,6 +35,7 @@ import {
 } from './recycle-bin';
 import type {
   Settings,
+  CloudRuntimeConfig,
   Session,
   SessionSummary,
   Message,
@@ -62,6 +63,9 @@ export const DEFAULT_SETTINGS: Settings = {
   dockToLine: true,
   dockAutoHide: false,
   ballAlwaysVisible: true,
+  // fix20：点球判据诊断带与遥测选通，默认都关（不打扰课堂、不上传任何东西）
+  ballDiagStrip: false,
+  telemetryOptIn: false,
   // fix4：实况窗默认进任务栏（与 fix3 windows.ts 的静态行为一致）
   liveShowInTaskbar: true,
   // Valpha-fix5：点球默认按课表科目自动选 3D 实验；老师可在「设置 → 通用」固定成某一个
@@ -80,6 +84,21 @@ export const DEFAULT_SETTINGS: Settings = {
   visionApi: { baseUrl: '', apiKey: '', model: '' },
   // fix4：图解模型默认全空 = 回落视觉模型 / 主模型（旧用户升级后行为不变）
   diagramApi: { baseUrl: '', apiKey: '', model: '' },
+  /**
+   * 云端 AI 网关（Vbeta）：老师用账号密码登录（身份源可为 Halo），模型 / Key / 学科策略
+   * 全部由网页后台集中配置，这里只存登录态与后台下发的**只读** config。
+   * 终端不保存任何上游密钥，也不再由老师选模型。
+   */
+  cloud: {
+    enabled: false,
+    baseUrl: 'https://aibar.ty2c.com',
+    token: '',
+    loginName: '',
+    displayName: '',
+    tenantName: '',
+    role: '',
+    config: null as CloudRuntimeConfig | null,
+  },
   // V1.8.4：从未跑过连接校验（设置首页卡片 / 实况窗状态点据此显示「待验证」）
   aiTested: null,
   translateTargetLang: '英文',
@@ -275,6 +294,25 @@ function mergeSettings(base: Settings, patch: Partial<Settings> | undefined): Se
   // fix4：老 settings.json 没有 diagramApi / liveShowInTaskbar，浅合并会让它们直接变 undefined；
   // 这里补对象内合并，标量则由 `...base` 的默认值兜住（老配置不会被强制改写）。
   merged.diagramApi = { ...base.diagramApi, ...(patch?.diagramApi ?? {}) };
+  // Vbeta：云端配置。老配置（带 model / byok 的 Gitee 时代）会被收敛到新结构，
+  // 且旧令牌一律作废——服务端身份根已从 users 换成 accounts，必须重新用账号密码登录。
+  const cloudPatch = (patch?.cloud ?? {}) as Record<string, unknown>;
+  const legacy = typeof cloudPatch.model === 'string' || typeof cloudPatch.byok === 'string'
+    || typeof (base.cloud as unknown as Record<string, unknown>).byok === 'string';
+  const str = (key: string, fallback: string): string =>
+    typeof cloudPatch[key] === 'string' ? String(cloudPatch[key]) : fallback;
+  merged.cloud = {
+    enabled: typeof cloudPatch.enabled === 'boolean' ? cloudPatch.enabled : base.cloud.enabled,
+    baseUrl: str('baseUrl', base.cloud.baseUrl),
+    token: legacy ? '' : str('token', base.cloud.token),
+    loginName: str('loginName', base.cloud.loginName),
+    displayName: str('displayName', base.cloud.displayName),
+    role: str('role', base.cloud.role),
+    config:
+      cloudPatch.config && typeof cloudPatch.config === 'object' && !Array.isArray(cloudPatch.config)
+        ? (cloudPatch.config as CloudRuntimeConfig)
+        : base.cloud.config,
+  };
   // Valpha-fix5：老 settings.json 没有 labDefaultExperiment，浅合并对字符串其实够用，
   // 但仍挡一道「非字符串 / 空串」，避免备份恢复写进脏值让 localExperimentFor 拿到怪东西。
   if (typeof merged.labDefaultExperiment !== 'string' || merged.labDefaultExperiment.trim() === '') {

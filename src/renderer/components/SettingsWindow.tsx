@@ -42,6 +42,8 @@ import {
 } from './settings/types';
 import { applyPatch, diffPatch, isDirty, submitErrorText, unsavedPromptText } from './settings/diff';
 import { RESET_CONFIRM, resetPatch } from './settings/defaults';
+import { SETTINGS_REGISTRY } from './settings/registry';
+import { GroupIntro } from './settings/SettingHelp';
 import './SettingsWindow.css';
 
 /**
@@ -102,15 +104,39 @@ export function SettingsWindow(): JSX.Element {
   const filteredSections = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return SECTIONS;
-    return SECTIONS.map((sec) => ({
+    /* 第一轮：只按分组名 / 关键词 / 页头说明匹配（口径窄，结果精确） */
+    const narrow = SECTIONS.map((sec) => ({
       ...sec,
       items: sec.items.filter(
         (it) =>
           it.label.toLowerCase().includes(q) ||
-          (it.keywords ?? []).some((k) => k.toLowerCase().includes(q)),
+          (it.keywords ?? []).some((k) => k.toLowerCase().includes(q)) ||
+          (it.summary ?? '').toLowerCase().includes(q),
+      ),
+    })).filter((sec) => sec.items.length > 0);
+    if (narrow.length > 0) return narrow;
+
+    /*
+     * 第二轮兜底：搜「100% 精确」「指纹」「Gitee」这类只出现在某个设置项说明里的词。
+     * 描述源在 registry，不另维护一份搜索词表。
+     * 分两轮是为了不让「api」被一堆「不上传 API Key」的说明炸成一屏分组——
+     * 有明确命中的分组时，就只给这些分组。
+     */
+    return SECTIONS.map((sec) => ({
+      ...sec,
+      items: sec.items.filter((it) =>
+        SETTINGS_REGISTRY.some(
+          (d) =>
+            d.group === it.key &&
+            (d.label.toLowerCase().includes(q) ||
+              d.description.toLowerCase().includes(q) ||
+              d.id.toLowerCase().includes(q)),
+        ),
       ),
     })).filter((sec) => sec.items.length > 0);
   }, [query]);
+
+  /* Vbeta：给当前分组里所有还没写说明的设置行补齐描述（挂载点在 GroupIntro，描述源在 registry） */
 
   // 订阅备份状态广播（自动备份进度/结果；手动备份由主进程同步广播 auto=false）
   // 订阅挂在常驻的设置窗根节点上，切分组不会丢掉最后一条状态
@@ -387,6 +413,7 @@ export function SettingsWindow(): JSX.Element {
           })}
         </nav>
         <div className="settings-content">
+          <GroupIntro group={group} />
           {group === 'general' && (
             <General s={draft} set={setDraftPatch} backupStatus={backupStatus} onNavigate={requestGroup} />
           )}

@@ -1,0 +1,2553 @@
+[
+  {
+    "topic": "pendulum",
+    "subject": "physics",
+    "keywords": [
+      "单摆",
+      "周期",
+      "简谐运动",
+      "摆长",
+      "重力",
+      "摆动"
+    ],
+    "scene": {
+      "title": "单摆运动",
+      "brief": "改变摆长看周期怎么变：周期只由摆长与重力加速度决定，与摆球质量无关。",
+      "params": [
+        {
+          "key": "L",
+          "label": "摆长",
+          "min": 0.2,
+          "max": 3,
+          "step": 0.05,
+          "def": 1,
+          "unit": "m"
+        },
+        {
+          "key": "g",
+          "label": "重力加速度",
+          "min": 1.6,
+          "max": 12,
+          "step": 0.1,
+          "def": 9.8,
+          "unit": "m/s²"
+        },
+        {
+          "key": "theta0",
+          "label": "初始摆角",
+          "min": 0.05,
+          "max": 0.8,
+          "step": 0.05,
+          "def": 0.35,
+          "unit": "rad"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            4,
+            0.12,
+            3
+          ],
+          "at": [
+            0,
+            -2,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.04,
+          "h": 2.6,
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              0,
+              1.3,
+              0
+            ],
+            [
+              0.6,
+              -0.45,
+              0
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.18,
+          "at": [
+            0.6,
+            -0.45,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0.6,
+            -0.45,
+            0
+          ],
+          "to": [
+            0.6,
+            -1.35,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "label",
+          "text": "mg",
+          "at": [
+            0.85,
+            -1.1,
+            0
+          ],
+          "color": "#ffc46b"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "周期 T",
+          "expr": "2*pi*sqrt(L/g)"
+        },
+        {
+          "label": "最低点速度",
+          "expr": "sqrt(2*g*L*(1-cos(theta0)))"
+        }
+      ],
+      "subject": "physics",
+      "tags": [
+        "单摆",
+        "周期",
+        "简谐运动",
+        "摆长",
+        "重力",
+        "摆动"
+      ]
+    }
+  },
+  {
+    "topic": "projectile",
+    "subject": "physics",
+    "keywords": [
+      "抛体",
+      "平抛",
+      "斜抛",
+      "射程",
+      "初速度",
+      "轨迹"
+    ],
+    "scene": {
+      "title": "抛体运动",
+      "brief": "调初速度和抛射角，看射程与最高点怎么变；45° 附近射程最大。",
+      "params": [
+        {
+          "key": "v0",
+          "label": "初速度",
+          "min": 2,
+          "max": 25,
+          "step": 0.5,
+          "def": 12,
+          "unit": "m/s"
+        },
+        {
+          "key": "angle",
+          "label": "抛射角",
+          "min": 0.1,
+          "max": 1.5,
+          "step": 0.05,
+          "def": 0.7,
+          "unit": "rad"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            8,
+            0.12,
+            3
+          ],
+          "at": [
+            0,
+            -1.6,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -3.5,
+              -1.5,
+              0
+            ],
+            [
+              -1.5,
+              0.3,
+              0
+            ],
+            [
+              0,
+              1.1,
+              0
+            ],
+            [
+              1.5,
+              0.3,
+              0
+            ],
+            [
+              3.5,
+              -1.5,
+              0
+            ]
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.2,
+          "at": [
+            -3.5,
+            -1.5,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            -3.5,
+            -1.5,
+            0
+          ],
+          "to": [
+            -2.6,
+            -0.2,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "axes",
+          "len": 2,
+          "at": [
+            0,
+            -1.5,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "label",
+          "text": "v0",
+          "at": [
+            -2.9,
+            -0.1,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "水平射程",
+          "expr": "v0*v0*sin(2*angle)/9.8"
+        },
+        {
+          "label": "最大高度",
+          "expr": "v0*v0*sin(angle)*sin(angle)/19.6"
+        }
+      ],
+      "subject": "physics",
+      "tags": [
+        "抛体",
+        "平抛",
+        "斜抛",
+        "射程",
+        "初速度",
+        "轨迹"
+      ]
+    }
+  },
+  {
+    "topic": "lens",
+    "subject": "physics",
+    "keywords": [
+      "凸透镜",
+      "成像",
+      "焦距",
+      "物距",
+      "像距",
+      "放大率",
+      "光线"
+    ],
+    "scene": {
+      "title": "凸透镜成像",
+      "brief": "改物距看像距和放大率：物距趋近焦距时像跑到无穷远。",
+      "params": [
+        {
+          "key": "f",
+          "label": "焦距",
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1,
+          "def": 1.5,
+          "unit": "m"
+        },
+        {
+          "key": "u",
+          "label": "物距",
+          "min": 1.8,
+          "max": 8,
+          "step": 0.1,
+          "def": 4,
+          "unit": "m"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            0.12,
+            3,
+            2
+          ],
+          "at": [
+            3,
+            0,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.9,
+          "h": 0.12,
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            -2.5,
+            0,
+            0
+          ],
+          "to": [
+            -2.5,
+            1.4,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            2.6,
+            0,
+            0
+          ],
+          "to": [
+            2.6,
+            -0.9,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -4,
+              0,
+              0
+            ],
+            [
+              4,
+              0,
+              0
+            ]
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -2.5,
+              1.4,
+              0
+            ],
+            [
+              0,
+              1.4,
+              0
+            ],
+            [
+              2.6,
+              -0.9,
+              0
+            ]
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "label",
+          "text": "F",
+          "at": [
+            1.5,
+            -0.3,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "像距 v",
+          "expr": "1/(1/f-1/u)"
+        },
+        {
+          "label": "放大率",
+          "expr": "(1/(1/f-1/u))/u"
+        }
+      ],
+      "subject": "physics",
+      "tags": [
+        "凸透镜",
+        "成像",
+        "焦距",
+        "物距",
+        "像距",
+        "放大率",
+        "光线"
+      ]
+    }
+  },
+  {
+    "topic": "ohm",
+    "subject": "physics",
+    "keywords": [
+      "欧姆定律",
+      "电路",
+      "电流",
+      "电压",
+      "电阻",
+      "电功率"
+    ],
+    "scene": {
+      "title": "欧姆定律电路",
+      "brief": "调电压和电阻，电流与功率按 U/R、U²/R 实时变化。",
+      "params": [
+        {
+          "key": "U",
+          "label": "电压",
+          "min": 1,
+          "max": 24,
+          "step": 0.5,
+          "def": 6,
+          "unit": "V"
+        },
+        {
+          "key": "R",
+          "label": "电阻",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "def": 12,
+          "unit": "Ω"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "box",
+          "size": [
+            0.5,
+            1.2,
+            0.4
+          ],
+          "at": [
+            -2.4,
+            0,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "box",
+          "size": [
+            1.1,
+            0.5,
+            0.4
+          ],
+          "at": [
+            0,
+            1.4,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.06,
+          "h": 2.4,
+          "at": [
+            -1.2,
+            1.4,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.06,
+          "h": 2.4,
+          "at": [
+            1.2,
+            1.4,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            -1.6,
+            0,
+            0.3
+          ],
+          "to": [
+            -0.6,
+            0,
+            0.3
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "label",
+          "text": "I = U/R",
+          "at": [
+            0,
+            -0.7,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "电流 I",
+          "expr": "U/R"
+        },
+        {
+          "label": "电功率 P",
+          "expr": "U*U/R"
+        }
+      ],
+      "subject": "physics",
+      "tags": [
+        "欧姆定律",
+        "电路",
+        "电流",
+        "电压",
+        "电阻",
+        "电功率"
+      ]
+    }
+  },
+  {
+    "topic": "spring",
+    "subject": "physics",
+    "keywords": [
+      "弹簧振子",
+      "简谐运动",
+      "劲度系数",
+      "周期",
+      "回复力",
+      "振幅"
+    ],
+    "scene": {
+      "title": "弹簧振子",
+      "brief": "周期只由质量和劲度系数决定，最大回复力由振幅决定。",
+      "params": [
+        {
+          "key": "k",
+          "label": "劲度系数",
+          "min": 2,
+          "max": 80,
+          "step": 1,
+          "def": 20,
+          "unit": "N/m"
+        },
+        {
+          "key": "m",
+          "label": "质量",
+          "min": 0.2,
+          "max": 5,
+          "step": 0.1,
+          "def": 1,
+          "unit": "kg"
+        },
+        {
+          "key": "A",
+          "label": "振幅",
+          "min": 0.1,
+          "max": 1.5,
+          "step": 0.05,
+          "def": 0.6,
+          "unit": "m"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            7,
+            0.12,
+            2.5
+          ],
+          "at": [
+            0,
+            -1.2,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "box",
+          "size": [
+            0.8,
+            0.8,
+            0.8
+          ],
+          "at": [
+            0.8,
+            -0.7,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.1,
+          "h": 3.2,
+          "at": [
+            -1.6,
+            -0.7,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              0.8,
+              -1.15,
+              0
+            ],
+            [
+              0.8,
+              0.6,
+              0
+            ]
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0.8,
+            0,
+            0
+          ],
+          "to": [
+            -0.2,
+            0,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "label",
+          "text": "F = -kx",
+          "at": [
+            -0.4,
+            0.35,
+            0
+          ],
+          "color": "#ffc46b"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "周期 T",
+          "expr": "2*pi*sqrt(m/k)"
+        },
+        {
+          "label": "最大回复力",
+          "expr": "k*A"
+        }
+      ],
+      "subject": "physics",
+      "tags": [
+        "弹簧振子",
+        "简谐运动",
+        "劲度系数",
+        "周期",
+        "回复力",
+        "振幅"
+      ]
+    }
+  },
+  {
+    "topic": "ellipse",
+    "subject": "math",
+    "keywords": [
+      "椭圆",
+      "圆锥曲线",
+      "焦点",
+      "离心率",
+      "长轴",
+      "焦距"
+    ],
+    "scene": {
+      "title": "椭圆与焦点",
+      "brief": "调长半轴与短半轴，看两焦点间距和离心率怎么变。",
+      "params": [
+        {
+          "key": "a",
+          "label": "长半轴",
+          "min": 1.2,
+          "max": 5,
+          "step": 0.1,
+          "def": 3,
+          "unit": ""
+        },
+        {
+          "key": "b",
+          "label": "短半轴",
+          "min": 0.5,
+          "max": 4.5,
+          "step": 0.1,
+          "def": 2,
+          "unit": ""
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            8,
+            5,
+            0.08
+          ],
+          "at": [
+            0,
+            0,
+            -0.2
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -3,
+              0,
+              0
+            ],
+            [
+              -2.4,
+              1.2,
+              0
+            ],
+            [
+              0,
+              2,
+              0
+            ],
+            [
+              2.4,
+              1.2,
+              0
+            ],
+            [
+              3,
+              0,
+              0
+            ],
+            [
+              2.4,
+              -1.2,
+              0
+            ],
+            [
+              0,
+              -2,
+              0
+            ],
+            [
+              -2.4,
+              -1.2,
+              0
+            ],
+            [
+              -3,
+              0,
+              0
+            ]
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.12,
+          "at": [
+            -2.2,
+            0,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.12,
+          "at": [
+            2.2,
+            0,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            -3,
+            0,
+            0
+          ],
+          "to": [
+            3,
+            0,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "axes",
+          "len": 2,
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "label",
+          "text": "2c",
+          "at": [
+            0,
+            -0.4,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "焦距 2c",
+          "expr": "2*sqrt(a*a-b*b)"
+        },
+        {
+          "label": "离心率 e",
+          "expr": "sqrt(a*a-b*b)/a"
+        }
+      ],
+      "subject": "math",
+      "tags": [
+        "椭圆",
+        "圆锥曲线",
+        "焦点",
+        "离心率",
+        "长轴",
+        "焦距"
+      ]
+    }
+  },
+  {
+    "topic": "incline",
+    "subject": "physics",
+    "keywords": [
+      "斜面",
+      "滑块",
+      "牛顿第二定律",
+      "摩擦力",
+      "临界角",
+      "加速度"
+    ],
+    "scene": {
+      "title": "斜面滑块",
+      "brief": "调倾角与摩擦因数，看下滑加速度怎么变；tanθ=μ 时刚好匀速。",
+      "subject": "physics",
+      "tags": [
+        "斜面",
+        "滑块",
+        "摩擦力",
+        "加速度"
+      ],
+      "params": [
+        {
+          "key": "theta",
+          "label": "倾角",
+          "min": 0.1,
+          "max": 1.2,
+          "step": 0.05,
+          "def": 0.5,
+          "unit": "rad"
+        },
+        {
+          "key": "mu",
+          "label": "摩擦因数",
+          "min": 0,
+          "max": 0.8,
+          "step": 0.02,
+          "def": 0.2,
+          "unit": ""
+        },
+        {
+          "key": "m",
+          "label": "质量",
+          "min": 0.5,
+          "max": 5,
+          "step": 0.1,
+          "def": 2,
+          "unit": "kg"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            7,
+            0.12,
+            2.5
+          ],
+          "at": [
+            0,
+            -1.6,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "box",
+          "size": [
+            0.9,
+            0.7,
+            0.9
+          ],
+          "at": [
+            0.9,
+            -0.5,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -3.2,
+              -1.5,
+              0
+            ],
+            [
+              3.2,
+              0.9,
+              0
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0.9,
+            -0.5,
+            0
+          ],
+          "to": [
+            0.9,
+            -1.5,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0.9,
+            -0.5,
+            0
+          ],
+          "to": [
+            0.1,
+            -0.1,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "axes",
+          "len": 1.4,
+          "at": [
+            -2.6,
+            -1.4,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "label",
+          "text": "mg",
+          "at": [
+            1.15,
+            -1.2,
+            0
+          ],
+          "color": "#ffc46b"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "下滑加速度",
+          "expr": "9.8*(sin(theta)-mu*cos(theta))"
+        },
+        {
+          "label": "下滑力",
+          "expr": "m*9.8*sin(theta)"
+        },
+        {
+          "label": "临界角(度)",
+          "expr": "atan(mu)*180/pi"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "circular",
+    "subject": "physics",
+    "keywords": [
+      "圆周运动",
+      "向心力",
+      "角速度",
+      "线速度",
+      "周期"
+    ],
+    "scene": {
+      "title": "匀速圆周运动",
+      "brief": "调角速度与半径，向心力按 mω²R 变化，方向始终指向圆心。",
+      "subject": "physics",
+      "tags": [
+        "圆周运动",
+        "向心力",
+        "角速度",
+        "周期"
+      ],
+      "params": [
+        {
+          "key": "R",
+          "label": "半径",
+          "min": 0.5,
+          "max": 5,
+          "step": 0.1,
+          "def": 2,
+          "unit": "m"
+        },
+        {
+          "key": "w",
+          "label": "角速度",
+          "min": 0.5,
+          "max": 6,
+          "step": 0.1,
+          "def": 2,
+          "unit": "rad/s"
+        },
+        {
+          "key": "m",
+          "label": "质量",
+          "min": 0.5,
+          "max": 5,
+          "step": 0.1,
+          "def": 1,
+          "unit": "kg"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            7,
+            0.12,
+            7
+          ],
+          "at": [
+            0,
+            -1.6,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "cylinder",
+          "r": 2.4,
+          "h": 0.1,
+          "at": [
+            0,
+            -1.5,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.24,
+          "at": [
+            2,
+            0,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              0,
+              0
+            ]
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            2,
+            0,
+            0
+          ],
+          "to": [
+            1.1,
+            0,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            2,
+            0,
+            0
+          ],
+          "to": [
+            2,
+            0.9,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "label",
+          "text": "F向",
+          "at": [
+            1.2,
+            0.3,
+            0
+          ],
+          "color": "#ffc46b"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "向心力",
+          "expr": "m*w*w*R"
+        },
+        {
+          "label": "线速度",
+          "expr": "w*R"
+        },
+        {
+          "label": "周期 T",
+          "expr": "2*pi/w"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "vsepr",
+    "subject": "chemistry",
+    "keywords": [
+      "VSEPR",
+      "分子构型",
+      "键角",
+      "甲烷",
+      "正四面体",
+      "杂化"
+    ],
+    "scene": {
+      "title": "分子空间构型与键角",
+      "brief": "调键角与键长，看四面体构型里配位原子的间距；109.5° 是甲烷的标准键角。",
+      "subject": "chemistry",
+      "tags": [
+        "VSEPR",
+        "键角",
+        "分子构型",
+        "化学键"
+      ],
+      "params": [
+        {
+          "key": "bondAngle",
+          "label": "键角",
+          "min": 1,
+          "max": 3.14,
+          "step": 0.02,
+          "def": 1.91,
+          "unit": "rad"
+        },
+        {
+          "key": "bondLen",
+          "label": "键长",
+          "min": 0.5,
+          "max": 2.5,
+          "step": 0.05,
+          "def": 1.4,
+          "unit": "Å"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "sphere",
+          "r": 0.34,
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.24,
+          "at": [
+            1.4,
+            1.1,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.24,
+          "at": [
+            -1.4,
+            1.1,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.24,
+          "at": [
+            0,
+            -1.1,
+            1.2
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              1.4,
+              1.1,
+              0
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -1.4,
+              1.1,
+              0
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              -1.1,
+              1.2
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "label",
+          "text": "109.5°",
+          "at": [
+            0.4,
+            1.7,
+            0
+          ],
+          "color": "#ffc46b"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "键角(度)",
+          "expr": "bondAngle*180/pi"
+        },
+        {
+          "label": "配位原子间距",
+          "expr": "2*bondLen*sin(bondAngle/2)"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "equilibrium",
+    "subject": "chemistry",
+    "keywords": [
+      "化学平衡",
+      "勒夏特列",
+      "平衡常数",
+      "转化率",
+      "浓度"
+    ],
+    "scene": {
+      "title": "化学平衡移动",
+      "brief": "调平衡常数与初始浓度，看平衡转化率和生成物浓度；K 越大越偏向生成物。",
+      "subject": "chemistry",
+      "tags": [
+        "化学平衡",
+        "勒夏特列",
+        "平衡常数",
+        "转化率"
+      ],
+      "params": [
+        {
+          "key": "K",
+          "label": "平衡常数",
+          "min": 0.1,
+          "max": 10,
+          "step": 0.1,
+          "def": 2,
+          "unit": ""
+        },
+        {
+          "key": "c0",
+          "label": "初始浓度",
+          "min": 0.1,
+          "max": 5,
+          "step": 0.1,
+          "def": 1,
+          "unit": "mol/L"
+        },
+        {
+          "key": "T",
+          "label": "温度",
+          "min": 250,
+          "max": 450,
+          "step": 5,
+          "def": 300,
+          "unit": "K"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "box",
+          "size": [
+            1.4,
+            1.2,
+            1.4
+          ],
+          "at": [
+            -1.8,
+            -0.6,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "box",
+          "size": [
+            1.4,
+            1.2,
+            1.4
+          ],
+          "at": [
+            1.8,
+            -0.6,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.1,
+          "h": 1.6,
+          "at": [
+            -1.8,
+            0.4,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -1.1,
+              0,
+              0
+            ],
+            [
+              1.1,
+              0,
+              0
+            ]
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            -0.8,
+            0.3,
+            0
+          ],
+          "to": [
+            0.8,
+            0.3,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "plane",
+          "size": [
+            7,
+            0.12,
+            2.5
+          ],
+          "at": [
+            0,
+            -1.3,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "label",
+          "text": "A ⇌ B",
+          "at": [
+            0,
+            0.9,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "生成物平衡浓度",
+          "expr": "K*c0/(1+K)"
+        },
+        {
+          "label": "转化率(%)",
+          "expr": "K/(1+K)*100"
+        },
+        {
+          "label": "剩余反应物",
+          "expr": "c0/(1+K)"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "cell",
+    "subject": "chemistry",
+    "keywords": [
+      "原电池",
+      "电动势",
+      "能斯特方程",
+      "电极",
+      "盐桥",
+      "电子转移"
+    ],
+    "scene": {
+      "title": "原电池电动势",
+      "brief": "调标准电动势与离子浓度，用能斯特方程看电池电压；浓度越稀电压越低。",
+      "subject": "chemistry",
+      "tags": [
+        "原电池",
+        "电动势",
+        "能斯特方程",
+        "电化学"
+      ],
+      "params": [
+        {
+          "key": "E0",
+          "label": "标准电动势",
+          "min": 0.1,
+          "max": 3,
+          "step": 0.05,
+          "def": 1.1,
+          "unit": "V"
+        },
+        {
+          "key": "c",
+          "label": "离子浓度",
+          "min": 0.01,
+          "max": 2,
+          "step": 0.01,
+          "def": 1,
+          "unit": "mol/L"
+        },
+        {
+          "key": "n",
+          "label": "转移电子数",
+          "min": 1,
+          "max": 3,
+          "step": 1,
+          "def": 2,
+          "unit": ""
+        }
+      ],
+      "objects": [
+        {
+          "kind": "box",
+          "size": [
+            1.6,
+            1.2,
+            1.6
+          ],
+          "at": [
+            -1.8,
+            -0.6,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "box",
+          "size": [
+            1.6,
+            1.2,
+            1.6
+          ],
+          "at": [
+            1.8,
+            -0.6,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.12,
+          "h": 1.8,
+          "at": [
+            -1.8,
+            0.5,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.12,
+          "h": 1.8,
+          "at": [
+            1.8,
+            0.5,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -1.1,
+              0.6,
+              0
+            ],
+            [
+              1.1,
+              0.6,
+              0
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            -0.9,
+            1.5,
+            0
+          ],
+          "to": [
+            0.9,
+            1.5,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "plane",
+          "size": [
+            7,
+            0.12,
+            2.5
+          ],
+          "at": [
+            0,
+            -1.3,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "label",
+          "text": "e−",
+          "at": [
+            0,
+            1.7,
+            0
+          ],
+          "color": "#ffc46b"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "电池电动势",
+          "expr": "E0-0.0257/n*ln(c)"
+        },
+        {
+          "label": "吉布斯自由能",
+          "expr": "n*96485*E0/1000"
+        },
+        {
+          "label": "最大功率",
+          "expr": "E0*E0/(4*c+1)"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "enzyme",
+    "subject": "biology",
+    "keywords": [
+      "酶活性",
+      "最适温度",
+      "pH",
+      "底物浓度",
+      "米氏方程",
+      "变性"
+    ],
+    "scene": {
+      "title": "酶活性与温度/pH",
+      "brief": "调温度、pH 和底物浓度：偏离最适条件活性下降，底物浓度升高反应速率趋于饱和。",
+      "subject": "biology",
+      "tags": [
+        "酶活性",
+        "最适温度",
+        "pH",
+        "米氏方程"
+      ],
+      "params": [
+        {
+          "key": "T",
+          "label": "温度",
+          "min": 0,
+          "max": 80,
+          "step": 1,
+          "def": 37,
+          "unit": "°C"
+        },
+        {
+          "key": "pH",
+          "label": "pH 值",
+          "min": 0,
+          "max": 14,
+          "step": 0.1,
+          "def": 7,
+          "unit": ""
+        },
+        {
+          "key": "S",
+          "label": "底物浓度",
+          "min": 0.1,
+          "max": 10,
+          "step": 0.1,
+          "def": 2,
+          "unit": "mmol/L"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "box",
+          "size": [
+            1.2,
+            1,
+            1.2
+          ],
+          "at": [
+            -0.4,
+            0.4,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.22,
+          "at": [
+            0.9,
+            0.6,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.22,
+          "at": [
+            -1.7,
+            0.2,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.9,
+          "h": 1.8,
+          "at": [
+            0,
+            -0.4,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0.9,
+            0.6,
+            0
+          ],
+          "to": [
+            0.3,
+            0.55,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -2.6,
+              -1.2,
+              0
+            ],
+            [
+              2.6,
+              -1.2,
+              0
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "plane",
+          "size": [
+            7,
+            0.12,
+            2.5
+          ],
+          "at": [
+            0,
+            -1.35,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "label",
+          "text": "活性中心",
+          "at": [
+            0,
+            1.25,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "反应速率",
+          "expr": "10*S/(2+S)"
+        },
+        {
+          "label": "温度偏离损失",
+          "expr": "-0.02*(T-37)*(T-37)"
+        },
+        {
+          "label": "pH 活性",
+          "expr": "10-2*(pH-7)*(pH-7)"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "osmosis",
+    "subject": "biology",
+    "keywords": [
+      "质壁分离",
+      "渗透作用",
+      "细胞失水",
+      "外界浓度",
+      "原生质层"
+    ],
+    "scene": {
+      "title": "质壁分离与渗透",
+      "brief": "调外界溶液浓度，看细胞失水后原生质体收缩、与细胞壁分离的过程。",
+      "subject": "biology",
+      "tags": [
+        "质壁分离",
+        "渗透作用",
+        "失水",
+        "植物细胞"
+      ],
+      "params": [
+        {
+          "key": "c",
+          "label": "外界浓度",
+          "min": 0,
+          "max": 1,
+          "step": 0.02,
+          "def": 0.6,
+          "unit": "mol/L"
+        },
+        {
+          "key": "V0",
+          "label": "初始体积",
+          "min": 1,
+          "max": 10,
+          "step": 0.5,
+          "def": 5,
+          "unit": ""
+        },
+        {
+          "key": "t",
+          "label": "时间",
+          "min": 0,
+          "max": 60,
+          "step": 1,
+          "def": 20,
+          "unit": "s"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "box",
+          "size": [
+            3,
+            2.4,
+            1.6
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 1,
+          "at": [
+            0,
+            0,
+            0.9
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "cylinder",
+          "r": 0.5,
+          "h": 1.2,
+          "at": [
+            0,
+            0,
+            0.9
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -3,
+              0,
+              0
+            ],
+            [
+              3,
+              0,
+              0
+            ]
+          ],
+          "color": "#e8f1ff"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            1.4,
+            0,
+            0.9
+          ],
+          "to": [
+            2.4,
+            0,
+            0.9
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "plane",
+          "size": [
+            8,
+            0.12,
+            3
+          ],
+          "at": [
+            0,
+            -1.5,
+            0
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "label",
+          "text": "H₂O 外流",
+          "at": [
+            1.9,
+            0.5,
+            0.9
+          ],
+          "color": "#ffc46b"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "原生质体体积",
+          "expr": "V0*(1-0.4*c)"
+        },
+        {
+          "label": "累计失水量",
+          "expr": "V0*0.4*c*(1-exp(-t/15))"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "population",
+    "subject": "biology",
+    "keywords": [
+      "种群增长",
+      "S型曲线",
+      "逻辑斯蒂",
+      "环境容纳量",
+      "K值",
+      "增长率"
+    ],
+    "scene": {
+      "title": "种群 S 型增长",
+      "brief": "调环境容纳量 K 与增长率 r，看逻辑斯蒂曲线在 K/2 处增长最快、最终趋于 K。",
+      "subject": "biology",
+      "tags": [
+        "种群增长",
+        "S型曲线",
+        "逻辑斯蒂",
+        "K值"
+      ],
+      "params": [
+        {
+          "key": "K",
+          "label": "环境容纳量",
+          "min": 100,
+          "max": 2000,
+          "step": 50,
+          "def": 1000,
+          "unit": "只"
+        },
+        {
+          "key": "r",
+          "label": "内禀增长率",
+          "min": 0.05,
+          "max": 1,
+          "step": 0.05,
+          "def": 0.4,
+          "unit": ""
+        },
+        {
+          "key": "t",
+          "label": "时间",
+          "min": 0,
+          "max": 40,
+          "step": 1,
+          "def": 10,
+          "unit": "d"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            8,
+            4,
+            0.1
+          ],
+          "at": [
+            0,
+            0,
+            -0.4
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -3.5,
+              -1.5,
+              0
+            ],
+            [
+              -2.4,
+              -1.3,
+              0
+            ],
+            [
+              -1.2,
+              -0.6,
+              0
+            ],
+            [
+              0,
+              0.5,
+              0
+            ],
+            [
+              1.2,
+              1.2,
+              0
+            ],
+            [
+              2.4,
+              1.45,
+              0
+            ],
+            [
+              3.5,
+              1.5,
+              0
+            ]
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.16,
+          "at": [
+            -2.4,
+            -1.3,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.16,
+          "at": [
+            0,
+            0.5,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.16,
+          "at": [
+            2.4,
+            1.45,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0,
+            0.5,
+            0
+          ],
+          "to": [
+            1,
+            1.1,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "axes",
+          "len": 1.6,
+          "at": [
+            -3.4,
+            -1.4,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "label",
+          "text": "K",
+          "at": [
+            3.5,
+            1.8,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "种群数量 N(t)",
+          "expr": "K/(1+exp(-r*(t-15)))"
+        },
+        {
+          "label": "最大增长速率",
+          "expr": "r*K/4"
+        },
+        {
+          "label": "拐点数量",
+          "expr": "K/2"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "parabola",
+    "subject": "math",
+    "keywords": [
+      "抛物线",
+      "焦点",
+      "准线",
+      "焦参数",
+      "切线斜率",
+      "圆锥曲线"
+    ],
+    "scene": {
+      "title": "抛物线与焦点",
+      "brief": "调焦参数 a 与动点横坐标，看 y=x²/(4a)、焦点 (0,a) 和切线斜率怎么变。",
+      "subject": "math",
+      "tags": [
+        "抛物线",
+        "焦点",
+        "准线",
+        "圆锥曲线"
+      ],
+      "params": [
+        {
+          "key": "a",
+          "label": "焦参数",
+          "min": 0.2,
+          "max": 3,
+          "step": 0.1,
+          "def": 1,
+          "unit": ""
+        },
+        {
+          "key": "x",
+          "label": "动点横坐标",
+          "min": -4,
+          "max": 4,
+          "step": 0.1,
+          "def": 2,
+          "unit": ""
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            8,
+            5,
+            0.1
+          ],
+          "at": [
+            0,
+            0,
+            -0.3
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -3,
+              2.25,
+              0
+            ],
+            [
+              -2,
+              1,
+              0
+            ],
+            [
+              -1,
+              0.25,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0.25,
+              0
+            ],
+            [
+              2,
+              1,
+              0
+            ],
+            [
+              3,
+              2.25,
+              0
+            ]
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.13,
+          "at": [
+            0,
+            1,
+            0
+          ],
+          "color": "#ff7a90"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.13,
+          "at": [
+            2,
+            1,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0,
+            1,
+            0
+          ],
+          "to": [
+            2,
+            1,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "axes",
+          "len": 1.6,
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "label",
+          "text": "F",
+          "at": [
+            0.25,
+            1.25,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "动点纵坐标",
+          "expr": "x*x/(4*a)"
+        },
+        {
+          "label": "焦距",
+          "expr": "a"
+        },
+        {
+          "label": "切线斜率",
+          "expr": "x/(2*a)"
+        }
+      ]
+    }
+  },
+  {
+    "topic": "sine",
+    "subject": "math",
+    "keywords": [
+      "三角函数",
+      "正弦曲线",
+      "振幅",
+      "角频率",
+      "相位",
+      "周期"
+    ],
+    "scene": {
+      "title": "正弦函数 y=A·sin(ωx+φ)",
+      "brief": "调振幅 A、角频率 ω 和相位 φ，看正弦曲线的形状与周期 2π/ω。",
+      "subject": "math",
+      "tags": [
+        "三角函数",
+        "正弦曲线",
+        "振幅",
+        "相位",
+        "周期"
+      ],
+      "params": [
+        {
+          "key": "A",
+          "label": "振幅",
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1,
+          "def": 2,
+          "unit": ""
+        },
+        {
+          "key": "w",
+          "label": "角频率",
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1,
+          "def": 1,
+          "unit": ""
+        },
+        {
+          "key": "phi",
+          "label": "相位",
+          "min": 0,
+          "max": 6.28,
+          "step": 0.05,
+          "def": 0,
+          "unit": "rad"
+        }
+      ],
+      "objects": [
+        {
+          "kind": "plane",
+          "size": [
+            8,
+            5,
+            0.1
+          ],
+          "at": [
+            0,
+            0,
+            -0.3
+          ],
+          "color": "#28374f"
+        },
+        {
+          "kind": "line",
+          "points": [
+            [
+              -3.5,
+              0,
+              0
+            ],
+            [
+              -2.6,
+              1.4,
+              0
+            ],
+            [
+              -1.75,
+              2,
+              0
+            ],
+            [
+              -0.9,
+              1.4,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.9,
+              -1.4,
+              0
+            ],
+            [
+              1.75,
+              -2,
+              0
+            ],
+            [
+              2.6,
+              -1.4,
+              0
+            ],
+            [
+              3.5,
+              0,
+              0
+            ]
+          ],
+          "color": "#6aa9ff"
+        },
+        {
+          "kind": "sphere",
+          "r": 0.14,
+          "at": [
+            -1.75,
+            2,
+            0
+          ],
+          "color": "#4fd1c5"
+        },
+        {
+          "kind": "arrow",
+          "from": [
+            0,
+            0,
+            0
+          ],
+          "to": [
+            0,
+            2,
+            0
+          ],
+          "color": "#ffc46b"
+        },
+        {
+          "kind": "axes",
+          "len": 1.8,
+          "at": [
+            -3.4,
+            0,
+            0
+          ],
+          "color": "#39506e"
+        },
+        {
+          "kind": "label",
+          "text": "A",
+          "at": [
+            0.2,
+            1.4,
+            0
+          ],
+          "color": "#e8f1ff"
+        }
+      ],
+      "readouts": [
+        {
+          "label": "当前取值",
+          "expr": "A*sin(w+phi)"
+        },
+        {
+          "label": "振幅",
+          "expr": "A"
+        },
+        {
+          "label": "周期",
+          "expr": "2*pi/w"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,1425 @@
+{
+  "generated_at": "2026-11-11T10:47:27.925332+08:00",
+  "version": "Vbeta",
+  "cloud": {
+    "framework": "Fastify",
+    "base_paths": [
+      "/api"
+    ],
+    "route_count": 80,
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/",
+        "file": "src/routes/web.js",
+        "line": 41
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/accounts",
+        "file": "src/routes/admin-console.js",
+        "line": 75
+      },
+      {
+        "method": "POST",
+        "path": "/api/admin/accounts",
+        "file": "src/routes/admin-console.js",
+        "line": 80
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/admin/accounts/:id",
+        "file": "src/routes/admin-console.js",
+        "line": 129
+      },
+      {
+        "method": "POST",
+        "path": "/api/admin/accounts/:id/password",
+        "file": "src/routes/admin-console.js",
+        "line": 114
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/admin/accounts/:id/status",
+        "file": "src/routes/admin-console.js",
+        "line": 99
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/failures",
+        "file": "src/routes/failures.js",
+        "line": 33
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/model-routes",
+        "file": "src/routes/admin-gateway.js",
+        "line": 62
+      },
+      {
+        "method": "POST",
+        "path": "/api/admin/model-routes",
+        "file": "src/routes/admin-gateway.js",
+        "line": 80
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/admin/model-routes/:id",
+        "file": "src/routes/admin-gateway.js",
+        "line": 96
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/overview",
+        "file": "src/routes/admin-console.js",
+        "line": 40
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/provider-keys",
+        "file": "src/routes/admin-gateway.js",
+        "line": 31
+      },
+      {
+        "method": "POST",
+        "path": "/api/admin/provider-keys",
+        "file": "src/routes/admin-gateway.js",
+        "line": 42
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/admin/provider-keys/:id",
+        "file": "src/routes/admin-gateway.js",
+        "line": 51
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/settings",
+        "file": "src/routes/admin-console.js",
+        "line": 178
+      },
+      {
+        "method": "PUT",
+        "path": "/api/admin/settings",
+        "file": "src/routes/admin-console.js",
+        "line": 183
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/subject-policies",
+        "file": "src/routes/admin-console.js",
+        "line": 144
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/admin/subject-policies/:subject",
+        "file": "src/routes/admin-console.js",
+        "line": 171
+      },
+      {
+        "method": "PUT",
+        "path": "/api/admin/subject-policies/:subject",
+        "file": "src/routes/admin-console.js",
+        "line": 159
+      },
+      {
+        "method": "GET",
+        "path": "/api/admin/telemetry",
+        "file": "src/routes/fix20.js",
+        "line": 279
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/admin-create",
+        "file": "src/routes/auth.js",
+        "line": 229
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/login",
+        "file": "src/routes/auth.js",
+        "line": 101
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/logout",
+        "file": "src/routes/auth.js",
+        "line": 259
+      },
+      {
+        "method": "GET",
+        "path": "/api/auth/mode",
+        "file": "src/routes/auth.js",
+        "line": 91
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/password",
+        "file": "src/routes/auth.js",
+        "line": 178
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/register",
+        "file": "src/routes/auth.js",
+        "line": 209
+      },
+      {
+        "method": "GET",
+        "path": "/api/catalog",
+        "file": "src/routes/me.js",
+        "line": 31
+      },
+      {
+        "method": "POST",
+        "path": "/api/community/events",
+        "file": "src/routes/community.js",
+        "line": 79
+      },
+      {
+        "method": "POST",
+        "path": "/api/community/lookup",
+        "file": "src/routes/community.js",
+        "line": 30
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/community/samples",
+        "file": "src/routes/community.js",
+        "line": 74
+      },
+      {
+        "method": "POST",
+        "path": "/api/community/samples",
+        "file": "src/routes/community.js",
+        "line": 58
+      },
+      {
+        "method": "GET",
+        "path": "/api/community/stats",
+        "file": "src/routes/community.js",
+        "line": 94
+      },
+      {
+        "method": "POST",
+        "path": "/api/failures",
+        "file": "src/routes/failures.js",
+        "line": 14
+      },
+      {
+        "method": "GET",
+        "path": "/api/knowledge",
+        "file": "src/routes/fix20.js",
+        "line": 201
+      },
+      {
+        "method": "POST",
+        "path": "/api/knowledge",
+        "file": "src/routes/fix20.js",
+        "line": 208
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/knowledge/:id",
+        "file": "src/routes/fix20.js",
+        "line": 237
+      },
+      {
+        "method": "GET",
+        "path": "/api/knowledge/:id",
+        "file": "src/routes/fix20.js",
+        "line": 225
+      },
+      {
+        "method": "PUT",
+        "path": "/api/knowledge/:id",
+        "file": "src/routes/fix20.js",
+        "line": 231
+      },
+      {
+        "method": "POST",
+        "path": "/api/knowledge/recall",
+        "file": "src/routes/fix20.js",
+        "line": 249
+      },
+      {
+        "method": "GET",
+        "path": "/api/knowledge/stats",
+        "file": "src/routes/fix20.js",
+        "line": 243
+      },
+      {
+        "method": "GET",
+        "path": "/api/me",
+        "file": "src/routes/auth.js",
+        "line": 153
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/cache",
+        "file": "src/routes/fix20.js",
+        "line": 120
+      },
+      {
+        "method": "POST",
+        "path": "/api/me/cache/clear",
+        "file": "src/routes/fix20.js",
+        "line": 124
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/key-health",
+        "file": "src/routes/fix20.js",
+        "line": 67
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/keys",
+        "file": "src/routes/me.js",
+        "line": 66
+      },
+      {
+        "method": "POST",
+        "path": "/api/me/keys",
+        "file": "src/routes/me.js",
+        "line": 71
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/me/keys/:provider",
+        "file": "src/routes/me.js",
+        "line": 81
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/limit",
+        "file": "src/routes/me.js",
+        "line": 147
+      },
+      {
+        "method": "PUT",
+        "path": "/api/me/limit",
+        "file": "src/routes/me.js",
+        "line": 164
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/models",
+        "file": "src/routes/me.js",
+        "line": 87
+      },
+      {
+        "method": "POST",
+        "path": "/api/me/models/:key",
+        "file": "src/routes/me.js",
+        "line": 92
+      },
+      {
+        "method": "PUT",
+        "path": "/api/me/prefs",
+        "file": "src/routes/me.js",
+        "line": 110
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/prices",
+        "file": "src/routes/fix20.js",
+        "line": 72
+      },
+      {
+        "method": "PUT",
+        "path": "/api/me/prices",
+        "file": "src/routes/fix20.js",
+        "line": 76
+      },
+      {
+        "method": "PUT",
+        "path": "/api/me/profile",
+        "file": "src/routes/me.js",
+        "line": 103
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/space",
+        "file": "src/routes/me.js",
+        "line": 34
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/sync",
+        "file": "src/routes/fix20.js",
+        "line": 305
+      },
+      {
+        "method": "PUT",
+        "path": "/api/me/sync",
+        "file": "src/routes/fix20.js",
+        "line": 318
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/usage",
+        "file": "src/routes/me.js",
+        "line": 125
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/usage/custom",
+        "file": "src/routes/fix20.js",
+        "line": 86
+      },
+      {
+        "method": "GET",
+        "path": "/api/me/usage/export",
+        "file": "src/routes/fix20.js",
+        "line": 93
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes",
+        "file": "src/routes/fix20.js",
+        "line": 134
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes",
+        "file": "src/routes/fix20.js",
+        "line": 146
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/scenes/:id",
+        "file": "src/routes/fix20.js",
+        "line": 181
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/:id",
+        "file": "src/routes/fix20.js",
+        "line": 159
+      },
+      {
+        "method": "PUT",
+        "path": "/api/scenes/:id",
+        "file": "src/routes/fix20.js",
+        "line": 165
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/:id/remove",
+        "file": "src/routes/fix20.js",
+        "line": 191
+      },
+      {
+        "method": "POST",
+        "path": "/api/scenes/:id/use",
+        "file": "src/routes/fix20.js",
+        "line": 173
+      },
+      {
+        "method": "GET",
+        "path": "/api/scenes/stats",
+        "file": "src/routes/fix20.js",
+        "line": 130
+      },
+      {
+        "method": "POST",
+        "path": "/api/telemetry",
+        "file": "src/routes/fix20.js",
+        "line": 261
+      },
+      {
+        "method": "GET",
+        "path": "/api/update/check",
+        "file": "src/routes/fix20.js",
+        "line": 333
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/config",
+        "file": "src/routes/runtime.js",
+        "line": 23
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/generate",
+        "file": "src/routes/gateway.js",
+        "line": 44
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/models",
+        "file": "src/routes/gateway.js",
+        "line": 347
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/quota",
+        "file": "src/routes/gateway.js",
+        "line": 375
+      },
+      {
+        "method": "GET",
+        "path": "/console",
+        "file": "src/routes/web.js",
+        "line": 42
+      },
+      {
+        "method": "GET",
+        "path": "/console/",
+        "file": "src/routes/web.js",
+        "line": 43
+      },
+      {
+        "method": "GET",
+        "path": "/health",
+        "file": "src/server.js",
+        "line": 35
+      },
+      {
+        "method": "GET",
+        "path": "/releases/:file",
+        "file": "src/routes/web.js",
+        "line": 37
+      },
+      {
+        "method": "GET",
+        "path": "/update/:file",
+        "file": "src/routes/web.js",
+        "line": 38
+      }
+    ],
+    "server_entry": "src/server.js",
+    "route_modules": [
+      "admin-console.js",
+      "admin-gateway.js",
+      "auth.js",
+      "community.js",
+      "failures.js",
+      "fix20.js",
+      "gateway.js",
+      "me.js",
+      "runtime.js",
+      "web.js"
+    ]
+  },
+  "desktop": {
+    "contract_chain": "shared/types.ts -> preload/preload.ts -> main/ipc.ts -> main services",
+    "invoke_and_event_channels": [
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SETTINGS_GET",
+        "channel": "aibar:settings:get"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SETTINGS_SET",
+        "channel": "aibar:settings:set"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSIONS_LIST",
+        "channel": "aibar:sessions:list"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSION_GET",
+        "channel": "aibar:session:get"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSION_CREATE",
+        "channel": "aibar:session:create"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSION_RENAME",
+        "channel": "aibar:session:rename"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSION_REMOVE",
+        "channel": "aibar:session:remove"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSION_RESTORE",
+        "channel": "aibar:session:restore"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSION_SET_ACTIVE",
+        "channel": "aibar:session:set-active"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSION_EXPORT",
+        "channel": "aibar:session:export"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SESSIONS_SEARCH",
+        "channel": "aibar:sessions:search"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "MESSAGE_APPEND",
+        "channel": "aibar:message:append"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "MESSAGE_UPDATE",
+        "channel": "aibar:message:update"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "ATTACHMENT_SAVE",
+        "channel": "aibar:attachment:save"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "ATTACHMENT_DATA_URL",
+        "channel": "aibar:attachment:data-url"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CAPTURE_SCREENSHOT",
+        "channel": "aibar:capture:screenshot"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_FOREGROUND_APP",
+        "channel": "aibar:app:foreground-app"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_QUOTE_SCREEN",
+        "channel": "aibar:app:quote-screen"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_QUIT",
+        "channel": "aibar:app:quit"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_MINIMIZE_TO_TRAY",
+        "channel": "aibar:app:minimize-to-tray"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_EXPORT_BACKUP",
+        "channel": "aibar:app:export-backup"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_IMPORT_BACKUP",
+        "channel": "aibar:app:import-backup"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_DIAGNOSTICS_EXPORT",
+        "channel": "aibar:app:diagnostics-export"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "WINDOW_COMMAND",
+        "channel": "aibar:window:command"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "AI_TEST_API",
+        "channel": "aibar:ai:test-api"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "AI_LIST_MODELS",
+        "channel": "aibar:ai:list-models"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "AI_CHAT",
+        "channel": "aibar:ai:chat"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "AI_CHAT_ABORT",
+        "channel": "aibar:ai:chat-abort"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_LOGIN",
+        "channel": "aibar:cloud:login"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_REGISTER",
+        "channel": "aibar:cloud:register"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_CONFIG",
+        "channel": "aibar:cloud:config"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_STATUS",
+        "channel": "aibar:cloud:status"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_LOGOUT",
+        "channel": "aibar:cloud:logout"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_USAGE",
+        "channel": "aibar:cloud:usage"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_SYNC",
+        "channel": "aibar:cloud:sync"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_REPORT",
+        "channel": "aibar:cloud:report"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_COMMUNITY_WITHDRAW",
+        "channel": "aibar:cloud:community-withdraw"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_SCENES",
+        "channel": "aibar:cloud:scenes"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "LAB_OPEN_SCENE",
+        "channel": "aibar:lab:open-scene"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "UPDATE_DOWNLOAD",
+        "channel": "aibar:update:download"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLOUD_KNOWLEDGE",
+        "channel": "aibar:cloud:knowledge"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLASSISLAND_STATUS",
+        "channel": "aibar:classisland:status"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLASSISLAND_DETECT",
+        "channel": "aibar:classisland:detect"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CLASSISLAND_IMPORT_SCHEDULE",
+        "channel": "aibar:classisland:import-schedule"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "DETECTION_STATUS",
+        "channel": "aibar:detection:status"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "ACTIVE_MODE_STATUS",
+        "channel": "aibar:active-mode:status"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "VOICE_TRANSCRIBE",
+        "channel": "aibar:voice:transcribe"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_CONTEXT_MENU",
+        "channel": "aibar:app:context-menu"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "APP_TOAST",
+        "channel": "aibar:app:toast"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SCHEDULE_GET",
+        "channel": "aibar:schedule:get"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "SCHEDULE_SET",
+        "channel": "aibar:schedule:set"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "BOARD_NOTIFY",
+        "channel": "aibar:board:notify"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "BOARD_HIDE",
+        "channel": "aibar:board:hide"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "BACKUP_LIST",
+        "channel": "aibar:backup:list"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "BACKUP_RESTORE",
+        "channel": "aibar:backup:restore"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CONSENT_PENDING",
+        "channel": "aibar:consent:pending"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CONSENT_DECIDE",
+        "channel": "aibar:consent:decide"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "CONSENT_CLEAR_MEMORY",
+        "channel": "aibar:consent:clear-memory"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "HIDE_RULES_PROBE",
+        "channel": "aibar:hide-rules:probe"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "RECEIPT_LOG_OPEN",
+        "channel": "aibar:receipt:open-log"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "LAB_GET_SPEC",
+        "channel": "aibar:lab:get-spec"
+      },
+      {
+        "group": "INVOKE_CHANNELS",
+        "const": "LAB_AI_PICK",
+        "channel": "aibar:lab:ai-pick"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "SETTINGS_CHANGED",
+        "channel": "aibar:settings:changed"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "UPDATE_PROGRESS",
+        "channel": "aibar:update:progress"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "SETTINGS_NAVIGATE",
+        "channel": "aibar:settings:navigate"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "SESSIONS_CHANGED",
+        "channel": "aibar:sessions:changed"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "SHOT_READY",
+        "channel": "aibar:shot:ready"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "COMPOSER_QUOTE",
+        "channel": "aibar:composer:quote"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "MINIBAR_ASK",
+        "channel": "aibar:minibar:ask"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "OVERLAY_BEGIN",
+        "channel": "aibar:overlay:begin"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "OVERLAY_END",
+        "channel": "aibar:overlay:end"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "BALL_STATUS",
+        "channel": "aibar:ball:status"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "BALL_DIAG",
+        "channel": "aibar:ball:diag"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "DOCK_CHANGED",
+        "channel": "aibar:dock:changed"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "BALL_TYPING",
+        "channel": "aibar:ball:typing"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "BALL_CLICK_THROUGH",
+        "channel": "aibar:ball:click-through"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "STICKY_SHOW",
+        "channel": "aibar:sticky:show"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "COMMAND_PALETTE",
+        "channel": "aibar:command-palette:toggle"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "AI_CHUNK",
+        "channel": "aibar:ai:chunk"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "AI_DONE",
+        "channel": "aibar:ai:done"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "AI_ERROR",
+        "channel": "aibar:ai:error"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "CLASSISLAND_CHANGED",
+        "channel": "aibar:classisland:changed"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "DETECTION_CHANGED",
+        "channel": "aibar:detection:changed"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "ACTIVE_MODE_CHANGED",
+        "channel": "aibar:active-mode:changed"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "DIAGRAM_READY",
+        "channel": "aibar:diagram:ready"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "BACKUP_STATUS",
+        "channel": "aibar:backup:status"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "TOAST_SHOW",
+        "channel": "aibar:toast:show"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "SCHEDULE_CHANGED",
+        "channel": "aibar:schedule:changed"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "BOARD_SHOW",
+        "channel": "aibar:board:show"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "CONSENT_SHOW",
+        "channel": "aibar:consent:show"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "SHORTCUTS_STATUS",
+        "channel": "aibar:shortcuts:status"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "LAB_SPEC",
+        "channel": "aibar:lab:spec"
+      },
+      {
+        "group": "EVENT_CHANNELS",
+        "const": "LAB_STOP",
+        "channel": "aibar:lab:stop"
+      }
+    ],
+    "registered_handlers_count": 68,
+    "registered_handlers": [
+      {
+        "kind": "handle",
+        "const": "SETTINGS_GET",
+        "line": 2685
+      },
+      {
+        "kind": "handle",
+        "const": "HIDE_RULES_PROBE",
+        "line": 2730
+      },
+      {
+        "kind": "handle",
+        "const": "RECEIPT_LOG_OPEN",
+        "line": 2750
+      },
+      {
+        "kind": "handle",
+        "const": "LAB_GET_SPEC",
+        "line": 2763
+      },
+      {
+        "kind": "handle",
+        "const": "LAB_AI_PICK",
+        "line": 2772
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_LOGIN",
+        "line": 2779
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_REGISTER",
+        "line": 2782
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_CONFIG",
+        "line": 2788
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_STATUS",
+        "line": 2789
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_USAGE",
+        "line": 2791
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_SYNC",
+        "line": 2793
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_REPORT",
+        "line": 2798
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_COMMUNITY_WITHDRAW",
+        "line": 2803
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_SCENES",
+        "line": 2808
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_KNOWLEDGE",
+        "line": 2810
+      },
+      {
+        "kind": "handle",
+        "const": "UPDATE_DOWNLOAD",
+        "line": 2819
+      },
+      {
+        "kind": "handle",
+        "const": "LAB_OPEN_SCENE",
+        "line": 2843
+      },
+      {
+        "kind": "handle",
+        "const": "CLOUD_LOGOUT",
+        "line": 2872
+      },
+      {
+        "kind": "handle",
+        "const": "SETTINGS_SET",
+        "line": 2874
+      },
+      {
+        "kind": "handle",
+        "const": "SESSIONS_LIST",
+        "line": 2904
+      },
+      {
+        "kind": "handle",
+        "const": "SESSION_GET",
+        "line": 2905
+      },
+      {
+        "kind": "handle",
+        "const": "SESSION_CREATE",
+        "line": 2906
+      },
+      {
+        "kind": "handle",
+        "const": "SESSION_RENAME",
+        "line": 2911
+      },
+      {
+        "kind": "handle",
+        "const": "SESSION_REMOVE",
+        "line": 2916
+      },
+      {
+        "kind": "handle",
+        "const": "SESSION_RESTORE",
+        "line": 2920
+      },
+      {
+        "kind": "handle",
+        "const": "SESSION_SET_ACTIVE",
+        "line": 2925
+      },
+      {
+        "kind": "handle",
+        "const": "SESSION_EXPORT",
+        "line": 2930
+      },
+      {
+        "kind": "handle",
+        "const": "SESSIONS_SEARCH",
+        "line": 2970
+      },
+      {
+        "kind": "handle",
+        "const": "MESSAGE_APPEND",
+        "line": 2973
+      },
+      {
+        "kind": "handle",
+        "const": "MESSAGE_UPDATE",
+        "line": 2979
+      },
+      {
+        "kind": "handle",
+        "const": "ATTACHMENT_SAVE",
+        "line": 2984
+      },
+      {
+        "kind": "handle",
+        "const": "ATTACHMENT_DATA_URL",
+        "line": 2987
+      },
+      {
+        "kind": "handle",
+        "const": "CAPTURE_SCREENSHOT",
+        "line": 2990
+      },
+      {
+        "kind": "handle",
+        "const": "APP_FOREGROUND_APP",
+        "line": 2999
+      },
+      {
+        "kind": "handle",
+        "const": "APP_QUIT",
+        "line": 3000
+      },
+      {
+        "kind": "handle",
+        "const": "APP_MINIMIZE_TO_TRAY",
+        "line": 3001
+      },
+      {
+        "kind": "handle",
+        "const": "APP_QUOTE_SCREEN",
+        "line": 3004
+      },
+      {
+        "kind": "handle",
+        "const": "APP_EXPORT_BACKUP",
+        "line": 3019
+      },
+      {
+        "kind": "handle",
+        "const": "APP_IMPORT_BACKUP",
+        "line": 3046
+      },
+      {
+        "kind": "handle",
+        "const": "APP_DIAGNOSTICS_EXPORT",
+        "line": 3080
+      },
+      {
+        "kind": "handle",
+        "const": "AI_TEST_API",
+        "line": 3113
+      },
+      {
+        "kind": "handle",
+        "const": "AI_LIST_MODELS",
+        "line": 3114
+      },
+      {
+        "kind": "handle",
+        "const": "AI_CHAT",
+        "line": 3115
+      },
+      {
+        "kind": "handle",
+        "const": "AI_CHAT_ABORT",
+        "line": 3118
+      },
+      {
+        "kind": "handle",
+        "const": "CLASSISLAND_STATUS",
+        "line": 3121
+      },
+      {
+        "kind": "handle",
+        "const": "CLASSISLAND_DETECT",
+        "line": 3127
+      },
+      {
+        "kind": "handle",
+        "const": "CLASSISLAND_IMPORT_SCHEDULE",
+        "line": 3146
+      },
+      {
+        "kind": "handle",
+        "const": "DETECTION_STATUS",
+        "line": 3183
+      },
+      {
+        "kind": "handle",
+        "const": "ACTIVE_MODE_STATUS",
+        "line": 3184
+      },
+      {
+        "kind": "handle",
+        "const": "VOICE_TRANSCRIBE",
+        "line": 3185
+      },
+      {
+        "kind": "handle",
+        "const": "APP_CONTEXT_MENU",
+        "line": 3193
+      },
+      {
+        "kind": "handle",
+        "const": "SCHEDULE_TIMELAYOUT",
+        "line": 3214
+      },
+      {
+        "kind": "handle",
+        "const": "SCHEDULE_GET",
+        "line": 3254
+      },
+      {
+        "kind": "handle",
+        "const": "SCHEDULE_SET",
+        "line": 3265
+      },
+      {
+        "kind": "handle",
+        "const": "SUMMARY_ACTION",
+        "line": 3294
+      },
+      {
+        "kind": "handle",
+        "const": "SUMMARY_RESIZE",
+        "line": 3302
+      },
+      {
+        "kind": "handle",
+        "const": "BOARD_NOTIFY",
+        "line": 3308
+      },
+      {
+        "kind": "handle",
+        "const": "BOARD_HIDE",
+        "line": 3329
+      },
+      {
+        "kind": "handle",
+        "const": "BACKUP_LIST",
+        "line": 3338
+      },
+      {
+        "kind": "handle",
+        "const": "RECYCLE_LIST",
+        "line": 3376
+      },
+      {
+        "kind": "handle",
+        "const": "RECYCLE_PURGE",
+        "line": 3377
+      },
+      {
+        "kind": "handle",
+        "const": "RECYCLE_PURGE_EXPIRED",
+        "line": 3381
+      },
+      {
+        "kind": "handle",
+        "const": "BACKUP_RESTORE",
+        "line": 3383
+      },
+      {
+        "kind": "handle",
+        "const": "APP_TOAST",
+        "line": 3423
+      },
+      {
+        "kind": "handle",
+        "const": "CONSENT_PENDING",
+        "line": 3444
+      },
+      {
+        "kind": "handle",
+        "const": "CONSENT_DECIDE",
+        "line": 3460
+      },
+      {
+        "kind": "handle",
+        "const": "CONSENT_CLEAR_MEMORY",
+        "line": 3491
+      },
+      {
+        "kind": "handle",
+        "const": "WINDOW_COMMAND",
+        "line": 3514
+      }
+    ],
+    "preload_api_names": [
+      "abort",
+      "action",
+      "activeMode",
+      "ai",
+      "app",
+      "append",
+      "attachments",
+      "backup",
+      "board",
+      "capture",
+      "cb",
+      "channel",
+      "chat",
+      "classisland",
+      "clearMemory",
+      "cloud",
+      "cmd",
+      "command",
+      "communityWithdraw",
+      "config",
+      "consent",
+      "create",
+      "current",
+      "dataUrl",
+      "decide",
+      "detect",
+      "detection",
+      "downloadUpdate",
+      "exportBackup",
+      "exportDiagnostics",
+      "exportMd",
+      "exportSession",
+      "foregroundApp",
+      "get",
+      "hide",
+      "hideRules",
+      "import",
+      "importBackup",
+      "importSchedule",
+      "knowledge",
+      "lab",
+      "list",
+      "listModels",
+      "login",
+      "logout",
+      "messages",
+      "minimizeToTray",
+      "notify",
+      "on",
+      "onBackupStatus",
+      "onChange",
+      "onChunk",
+      "onDone",
+      "onError",
+      "onShow",
+      "onSpec",
+      "onStop",
+      "onUpdateProgress",
+      "openReceiptLog",
+      "openScene",
+      "pending",
+      "probe",
+      "purge",
+      "purgeExpired",
+      "quit",
+      "quoteScreen",
+      "recycle",
+      "register",
+      "remove",
+      "rename",
+      "report",
+      "requestAi",
+      "resize",
+      "restore",
+      "return",
+      "saveFile",
+      "scenes",
+      "schedule",
+      "screenshot",
+      "search",
+      "sessions",
+      "set",
+      "setActive",
+      "setClickThrough",
+      "settings",
+      "showContextMenu",
+      "status",
+      "subscribe",
+      "summary",
+      "sync",
+      "testApi",
+      "timeLayout",
+      "toast",
+      "transcribe",
+      "update",
+      "usage",
+      "voice",
+      "window"
+    ]
+  },
+  "update_manifest": {
+    "primary": "Gitee Release 附件",
+    "backup": "GitHub Release 附件",
+    "fallback": "自有网站 /api/releases/latest.json",
+    "integrity": "每个源下载的字节都必须匹配 latest.json 中的 sha256"
+  }
+}

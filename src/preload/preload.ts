@@ -151,6 +151,55 @@ const api: Omit<AiBarApi, 'schedule'> & { schedule: ScheduleApi } = {
     onError: (cb) => subscribe(IPC.AI_ERROR, cb),
   },
 
+  /** Vbeta 云端：账号密码登录 + 后台只读配置（令牌只在主进程，不进渲染层） */
+  cloud: {
+    login: (args: { username: string; password: string }) =>
+      ipcRenderer.invoke(IPC.CLOUD_LOGIN, args) as Promise<
+        import('../shared/types').CloudLoginResult
+      >,
+    register: (args: { username: string; password: string; displayName?: string }) =>
+      ipcRenderer.invoke(IPC.CLOUD_REGISTER, args) as Promise<
+        import('../shared/types').CloudLoginResult
+      >,
+    status: () => ipcRenderer.invoke(IPC.CLOUD_STATUS) as Promise<
+      import('../shared/types').CloudAccountInfo
+    >,
+    config: () => ipcRenderer.invoke(IPC.CLOUD_CONFIG) as Promise<
+      import('../shared/types').CloudRuntimeConfig | null
+    >,
+    /** fix19：只读用量快照，令牌在主进程，渲染层拿不到 JWT */
+    usage: () => ipcRenderer.invoke(IPC.CLOUD_USAGE) as Promise<
+      import('../shared/types').CloudUsage | null
+    >,
+    /** fix20：跨设备同步 / 选通遥测；令牌同样只在主进程 */
+    sync: (action: 'push' | 'pull', payload?: unknown) =>
+      ipcRenderer.invoke(IPC.CLOUD_SYNC, { action, payload }) as Promise<
+        import('../shared/types').CloudSyncResult
+      >,
+    report: (payload: import('../shared/types').CloudReportPayload) =>
+      ipcRenderer.invoke(IPC.CLOUD_REPORT, payload) as Promise<{ ok: boolean }>,
+    /** fix23：撤回自己贡献过的社区样本（匿名 ID 只在主进程，渲染层拿不到） */
+    communityWithdraw: () =>
+      ipcRenderer.invoke(IPC.CLOUD_COMMUNITY_WITHDRAW) as Promise<number>,
+    /** fix20 / B：云端场景库列表（只读摘要，令牌在主进程） */
+    scenes: () => ipcRenderer.invoke(IPC.CLOUD_SCENES) as Promise<
+      import('../shared/types').CloudSceneList
+    >,
+    /** fix21 / 校本知识库：我的资料列表（只读摘要，令牌在主进程） */
+    knowledge: () => ipcRenderer.invoke(IPC.CLOUD_KNOWLEDGE) as Promise<
+      import('../shared/types').CloudKnowledgeList
+    >,
+    /** fix21 / D：下载更新包（主进程下载并校验 sha256） */
+    downloadUpdate: (manifest: import('../shared/types').UpdateManifest) =>
+      ipcRenderer.invoke(IPC.UPDATE_DOWNLOAD, manifest) as Promise<
+        { ok: boolean; path?: string; message: string }
+      >,
+    /** fix21 / D：订阅下载进度 */
+    onUpdateProgress: (cb: (p: import('../shared/types').UpdateProgress) => void) =>
+      subscribe(IPC.UPDATE_PROGRESS, cb),
+    logout: () => ipcRenderer.invoke(IPC.CLOUD_LOGOUT) as Promise<void>,
+  },
+
   classisland: {
     status: () => ipcRenderer.invoke(IPC.CLASSISLAND_STATUS) as Promise<
       import('../shared/types').ClassIslandStatus
@@ -279,8 +328,12 @@ const api: Omit<AiBarApi, 'schedule'> & { schedule: ScheduleApi } = {
     current: () =>
       ipcRenderer.invoke(IPC.LAB_GET_SPEC) as Promise<import('../shared/types').LabSession | null>,
     onSpec: (cb) => subscribe(IPC.LAB_SPEC, cb),
+    onStop: (cb) => subscribe(IPC.LAB_STOP, cb),
     requestAi: () =>
       ipcRenderer.invoke(IPC.LAB_AI_PICK) as Promise<{ ok: boolean; message: string }>,
+    /** fix20 / B：把云库场景载入实验台（只传 id，正文由主进程去云端取） */
+    openScene: (id: number) =>
+      ipcRenderer.invoke(IPC.LAB_OPEN_SCENE, id) as Promise<{ ok: boolean; message: string }>,
   },
 
   window: {

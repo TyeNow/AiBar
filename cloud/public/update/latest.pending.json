@@ -1,0 +1,19 @@
+{
+  "version": "Vbeta",
+  "notes": "Vbeta：按题生成提速（scene 输出下限 4096 / 低温 / 截断不白重试 / 超时按总预算摊派）、一体机拖动手感、设置页重整、实况窗课堂入口改命令面板、安装包瘦身 2.6MB",
+  "releasedAt": "2026-11-10",
+  "channel": "stable",
+  "downloadUrl": "/releases/AiBAR-Setup-Vbeta.exe",
+  "sources": [
+    "https://gitee.com/AIBAR/AiBAR/releases/download/Vbeta/AiBAR-Setup-Vbeta.exe",
+    "https://github.com/AIBAR/AiBAR/releases/download/Vbeta/AiBAR-Setup-Vbeta.exe",
+    "/releases/AiBAR-Setup-Vbeta.exe"
+  ],
+  "mirrors": [
+    "https://github.com/AIBAR/AiBAR/releases/download/Vbeta/AiBAR-Setup-Vbeta.exe",
+    "/releases/AiBAR-Setup-Vbeta.exe"
+  ],
+  "sha256": "0af748134667690770af04f9100a3a86bdb5f6cfc795fc3cbb184ca2a996ad53",
+  "size": 93323472,
+  "url": "/console/"
+}

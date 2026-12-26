@@ -418,7 +418,7 @@ test('接线：点球双段式——先给内置画面，再后台按题生成�
   const ipc = read('src/main/ipc.ts');
   const open = ipc.slice(ipc.indexOf('function handleOpenLab'));
   assert.match(open, /windows\.showLab\(pending\)/, '必须先推可玩的会话，避免空白等待');
-  assert.match(open, /void runAiScene\(deps\)\.then/, '必须后台生成');
+  assert.match(open, /void runAiScene\(deps, gen, signal\)\.then/, '必须后台生成（fix16：带可取消的代次）');
   assert.match(open, /labAutoAi !== false/, '必须受开关控制');
   // 失败分支不得清空当前实验
   assert.doesNotMatch(open, /catch[\s\S]{0,200}labSession = base/, '失败时不能把实验清回内置');

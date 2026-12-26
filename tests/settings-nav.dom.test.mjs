@@ -22,10 +22,13 @@ const SETTINGS_WINDOW = 'src/renderer/components/SettingsWindow.tsx';
 const PINNED_TITLE = '常用';
 /** Valpha-fix7：「课堂」也升为常显（「课件」搬进来了，折叠就等于又把它藏起来一次） */
 const PINNED_TITLES = ['常用', '课堂'];
-/** 默认收起的分区（与 NAV_SECTIONS 一致）；这些标题必须带 ▸ 且 aria-expanded=false */
-const COLLAPSED_TITLES = ['外观与交互', '其它'];
-/** 「常用」里常驻的三项（Valpha-fix7 起「课件」已搬去「课堂」） */
-const COMMON_ITEMS = ['通用', '模型与 API', '提示词'];
+/** 默认收起的分区（与 NAV_SECTIONS 一致）；Vbeta：「其它」改名「账号与维护」 */
+const COLLAPSED_TITLES = ['外观与交互', '账号与维护'];
+/**
+ * 「常用」里常驻的三项。Vbeta 重整：模型与 API 提到第一位——新机器装完第一件事就是
+ * 配 Key / 登录云端网关，之前压在「通用」后面，老师会先翻一堆看不懂的开关。
+ */
+const COMMON_ITEMS = ['模型与 API', '通用', '提示词'];
 /** 「课堂」里的三项（顺序即使用频率：先开开关，再调课件，最后备份） */
 const CLASSROOM_ITEMS = ['课堂模式', '课件', '备份'];
 
@@ -260,16 +263,16 @@ test('设置未加载（settings 为 null）→ 渲染「加载中…」而不�
 test('「统计」分组已下线（决策 #48）：导航里没有这一项，也没有「用量」残留', async () => {
   const h = await mountSettings();
   try {
-    // 统计原本与关于同处「其它」区：展开它，看这一区到底还剩什么
+    // 统计原本与关于同处「其它」区；Vbeta 这个分区改名「账号与维护」
     const otherToggle = h
       .queryAll('.nav-section-toggle')
-      .find((el) => (el.querySelector('.nav-section-name')?.textContent ?? '').trim() === '其它');
-    assert.ok(otherToggle, '应存在「其它」分区');
+      .find((el) => (el.querySelector('.nav-section-name')?.textContent ?? '').trim() === '账号与维护');
+    assert.ok(otherToggle, '应存在「账号与维护」分区');
     await h.click(otherToggle);
 
     const labels = h.queryAll('.nav-item').map((el) => (el.textContent ?? '').trim());
     assert.ok(!labels.includes('统计'), '「统计」分组已下线，导航里不该再出现');
-    assert.deepEqual(labels.slice(-1), ['关于'], '「其它」分区只剩「关于」，且它必须还在');
+    assert.deepEqual(labels.slice(-1), ['关于'], '「账号与维护」分区只剩「关于」，且它必须还在');
 
     // 决策 #56：用量小字整个删掉，关于页不能再有 .about-usage 这个残留节点
     const aboutItem = h.queryAll('.nav-item').find((el) => (el.textContent ?? '').trim() === '关于');

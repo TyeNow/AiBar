@@ -743,70 +743,79 @@
 }
 
 /* ============================================================= */
-/* Valpha-fix16：按题生成「生成中 / 失败」小窗（球旁静默提示，不弹大框） */
+/* fix20 / F：点球判据诊断带                                        */
 /* ============================================================= */
-.aibar-labgen {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 12;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 220px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(14, 20, 36, 0.92);
-  color: #eaf1ff;
-  font-size: 12px;
-  line-height: 1.35;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(120, 160, 230, 0.35);
-  pointer-events: auto;
-  cursor: default;
-  animation: aibarLabgenIn 160ms var(--ease, ease) both;
-}
-@keyframes aibarLabgenIn {
-  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.aibar-labgen-spin {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid rgba(120, 160, 230, 0.35);
-  border-top-color: #6fb0ff;
-  animation: aibarLabgenSpin 760ms linear infinite;
-}
-@keyframes aibarLabgenSpin { to { transform: rotate(360deg); } }
-.aibar-labgen-body { display: flex; flex-direction: column; min-width: 0; }
-.aibar-labgen-title { font-weight: 700; }
-.aibar-labgen-fail { color: #ff8a8a; }
-.aibar-labgen-sub {
-  margin-top: 2px;
-  font-size: 11px;
-  color: #aebfd8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-.aibar-labgen-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.aibar-labgen-btn {
-  border: 1px solid rgba(120, 160, 230, 0.4);
-  background: transparent;
-  color: #cfe0ff;
-  font-size: 11px;
-  line-height: 1;
-  padding: 4px 8px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.aibar-labgen-btn:hover { background: rgba(120, 160, 230, 0.18); }
-.aibar-labgen-primary { background: #3a6bd6; border-color: #3a6bd6; color: #fff; }
-.aibar-labgen-primary:hover { background: #4a7be6; }
-.aibar-labgen-close { color: #9fb0cc; }
+/* 位置：大窗右上角空白区（球占左上 96×96，右侧约 184px 恒空）。
+   绝对定位 + pointer-events:none：不参与拖拽、不吞点击、不改窗口几何，
+   也就不会把 V1.9.1 辛苦修好的点击穿透又破坏掉。
 
+   fix20 打磨：
+   ① **竖向与球心对齐**（top: var(--ball-center-y) + translateY(-50%)，变量由 Ball.tsx
+      按坞朝向算出）——原来贴窗口顶边，球在左上角时诊断带孤零零挂在半空，
+      看着像两块不相干的 UI；
+   ② 配色从「死板深绿玻璃」改为**跟随主题的玻璃卡**（用 --surface/--text-*），
+      在浅色与深色主题下都协调，不再像贴了个外来控件；
+   ③ 灯与结论之间的层级拉开：结论用 --text-1、原因用 --text-2，
+      不再靠 opacity 硬压（浅色主题下 opacity 会把字压到看不清）。 */
+.aibar-diag-strip {
+  position: absolute;
+  top: var(--ball-center-y, 48px);
+  left: 104px;
+  width: 168px;
+  transform: translateY(-50%);
+  padding: 8px 10px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: 1.4;
+  letter-spacing: .01em;
+  box-shadow: var(--shadow-menu);
+  backdrop-filter: blur(10px) saturate(1.1);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 3;
+}
+.aibar-diag-title {
+  color: var(--text-3);
+  font-size: var(--fs-1);
+  letter-spacing: .14em;
+  margin-bottom: 6px;
+}
+.aibar-diag-lamps {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.aibar-diag-lamps span {
+  flex: 1;
+  text-align: center;
+  padding: 3px 0;
+  border-radius: 5px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+/* 亮起 = 该判据成立。用语义令牌而不是写死颜色，主题/高对比度下自动跟随 */
+.aibar-diag-lamps span[data-ok='y'] {
+  color: var(--status-ok);
+  border-color: color-mix(in srgb, var(--status-ok) 45%, transparent);
+  background: var(--status-ok-bg);
+}
+.aibar-diag-lamps span[data-ok='n'] {
+  color: var(--status-danger);
+  border-color: color-mix(in srgb, var(--status-danger) 45%, transparent);
+  background: var(--status-danger-bg);
+}
+.aibar-diag-result {
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.aibar-diag-why {
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  margin-top: 3px;
+}

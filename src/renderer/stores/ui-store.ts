@@ -13,11 +13,11 @@ interface UiState {
   /** 当前正在朗读的 AI 消息 id；TTS 复用唯一语音通道，同一时刻仅一条消息显示「停止」 */
   speakingMessageId: string | null;
   /**
-   * V1.3.1 当前展开的浮层面板（互斥）。
-   * 课堂 / 待读堆 / 提问时间轴三者几何完全相同（.tp-root 绝对定位），
-   * 若不互斥会同时渲染多个并叠在一起——故统一收敛到单一 activePanel。
+   * 当前展开的浮层面板（互斥）。
+   * 待读堆 / 提问时间轴几何完全相同（.tp-root 绝对定位），若不互斥会叠在一起。
+   * Vbeta：教学面板自带 store、由命令面板「课堂纪要」直达，不再占 activePanel。
    */
-  activePanel: 'none' | 'readLater' | 'timeline' | 'teaching';
+  activePanel: 'none' | 'readLater' | 'timeline';
   openHistory: () => void;
   closeHistory: () => void;
   openOnboarding: () => void;
@@ -25,7 +25,7 @@ interface UiState {
   /** 设置/清除正在朗读的消息 id（null 表示无消息在朗读） */
   setSpeakingMessageId: (id: string | null) => void;
   /** 切换浮层面板：再点一次同一面板＝收起 */
-  togglePanel: (p: 'readLater' | 'timeline' | 'teaching') => void;
+  togglePanel: (p: 'readLater' | 'timeline') => void;
   closePanel: () => void;
 }
 

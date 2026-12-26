@@ -102,13 +102,11 @@ test('fix15：提示词钉死「示意单位 / 实体为主 / 函数单一事实
   assert.match(p, /示意单位/, '必须明确禁止把 SI 量纲当坐标');
   assert.match(p, /0\.1 m/, '真机翻车实例要写进提示词');
   assert.match(p, /体\/面类物体/, '要求实体几何，不能只有线和字');
-  assert.match(p, /label 是稀有资源|不超过 8 个|稀有资源/, '限制文字标签数量（fix16 措辞）');
-  assert.match(p, /正方形线框的磁通量/, '应给一个「场区 plane + 线框 polyhedron + glyph × 阵列 + 少量 label」的具象示例');
-  assert.match(p, /glyph/, '提示词要示范用 glyph ×/⊙ 阵列表达方向场，而非写文字');
+  assert.match(p, /label 只留/, '限制文字标签数量');
   for (const fn of ['arccos', 'acos']) assert.ok(p.includes(fn), `提示词应含 ${fn}`);
 });
 
-test('fix15：文字堆砌与纯线条示意图都被 requireRich 打回', () => {
+test('fix15：纯线条示意图仍被 requireRich 打回；fix23：实体够用时多余 label 改为自动收起', () => {
   const base = {
     title: '文字堆砌反例', subject: 'physics', brief: 'b', principle: 'p', hint: 'h',
     params: [{ key: 'I', label: 'I', min: -2, max: 2, step: 0.1, def: 1 }],
@@ -123,7 +121,23 @@ test('fix15：文字堆砌与纯线条示意图都被 requireRich 打回', () =>
   };
   const r1 = parseLabSceneSpec(JSON.stringify(manyLabels), { requireRich: true });
   assert.equal(r1.ok, false);
-  assert.match(r1.reason, /文字标签/);
+  // fix23：不再因为「标签太多」就整份打回，而是本地裁掉；这里仍然失败是因为实体太少
+  assert.match(r1.reason, /实体只有 1 个/);
+
+  // fix23：实体数量达标时，多几个 label 不该再让老师白等一轮视觉模型调用
+  const richButWordy = {
+    ...base,
+    objects: [
+      { kind: 'cylinder', r: 0.1, h: 2, at: [0, 0, 0] },
+      { kind: 'sphere', r: 0.2, at: [1, 0, 0] },
+      { kind: 'box', size: [1, 1, 1], at: [0, 1, 0] },
+      { kind: 'arrow', from: [0, 0, 0], to: [1, 0, 0] },
+      ...Array.from({ length: 20 }, (_, i) => ({ kind: 'label', text: `L${i}`, at: [i * 0.1, 0, 0] })),
+    ],
+  };
+  const rTrim = parseLabSceneSpec(JSON.stringify(richButWordy), { requireRich: true });
+  assert.equal(rTrim.ok, true, rTrim.ok ? '' : rTrim.reason);
+  assert.ok(rTrim.warnings.some((w) => /自动收起/.test(w)), '要说明裁掉了多余文字标签');
 
   const onlyLines = {
     ...base,

@@ -251,7 +251,7 @@ function expandPolyhedron(o: Raw): CompositeResult {
     if (!t) continue;
     const up = `${P[i]![1]}+0.22`;
     out.push(withCommon(o, '#ffffff', {
-      kind: 'label', text: t, at: [P[i]![0], up, P[i]![2]], gen: true,
+      kind: 'label', text: t, at: [P[i]![0], up, P[i]![2]],
     }));
   }
   if (out.length === 0) return fail('polyhedron 没展开出任何棱/面/原子，请给 edges 或 faces');
@@ -307,10 +307,10 @@ function expandLattice(o: Raw): CompositeResult {
         ];
         if (mode === 'label' || mode === 'text') {
           const t = text(texts[n % Math.max(1, texts.length)] ?? o.text, 8, '·');
-          out.push(withCommon(o, '#ffffff', { kind: 'label', text: t, at: p, gen: true }));
+          out.push(withCommon(o, '#ffffff', { kind: 'label', text: t, at: p }));
         } else if (mode === 'glyph' || mode === 'symbol') {
           const t = text(symbols[n % Math.max(1, symbols.length)] ?? o.symbol, 4, '×');
-          out.push(withCommon(o, c, { kind: 'label', text: t, at: p, gen: true }));
+          out.push(withCommon(o, c, { kind: 'label', text: t, at: p }));
         } else {
           out.push(withCommon(o, c, { kind: 'sphere', r: ex(o.r, 0.12), at: p }));
         }
@@ -503,11 +503,11 @@ function expandGlyph(o: Raw): CompositeResult {
       ];
       const t = text(symbols[n % Math.max(1, symbols.length)] ?? single, 4, single);
       out.push(withCommon(o, c, {
-        kind: 'label', text: t, at: p, gen: true, ...(mainWhen ? { when: mainWhen } : {}),
+        kind: 'label', text: t, at: p, ...(mainWhen ? { when: mainWhen } : {}),
       }));
       if (altGroupWhen) {
         out.push(withCommon(o, c, {
-          kind: 'label', text: altSymbol, at: p, gen: true, when: altGroupWhen,
+          kind: 'label', text: altSymbol, at: p, when: altGroupWhen,
         }));
       }
       n += 1;
@@ -573,7 +573,7 @@ function expandArc(o: Raw): CompositeResult {
   if (label) {
     const mid = pts[Math.floor(n / 2)]!;
     out.push(withCommon(o, '#ffffff', {
-      kind: 'label', text: label, gen: true,
+      kind: 'label', text: label,
       at: [`${mid[0]}+0.15`, `${mid[1]}+0.15`, mid[2]],
     }));
   }
@@ -598,7 +598,7 @@ function expandMeasure(o: Raw): CompositeResult {
   const label = text(o.label, 16);
   if (label) {
     out.push(withCommon(o, '#ffffff', {
-      kind: 'label', text: label, gen: true,
+      kind: 'label', text: label,
       at: [`(${A[0]}+${B[0]})/2`, `(${A[1]}+${B[1]})/2+0.18`, `(${A[2]}+${B[2]})/2`],
     }));
   }

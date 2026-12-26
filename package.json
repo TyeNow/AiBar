@@ -1,11 +1,11 @@
 {
   "name": "aibar",
   "version": "1.0.0-alpha",
-  "displayVersion": "Valpha-fix16",
+  "displayVersion": "Vbeta",
   "private": true,
   "description": "AiBAR — Windows 桌面 AI 悬浮助手：球态 / 迷你条 / 完整实况窗三态，选中即提问、截图即提问",
   "author": "NOW",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "main": "dist-electron/main/main.js",
   "engines": {
     "node": ">=20.19"

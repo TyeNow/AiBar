@@ -95,6 +95,8 @@ export function Composer({ compact = false }: { compact?: boolean }): JSX.Elemen
   const autoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** 正在申请权限 / 初始化采集：挡住重复点击造成的双路麦克风 */
   const startingRef = useRef(false);
+  /** fix22：当前是否已向球窗广播 typing:true（幂等控制，避免呼吸灯每次按键都闪） */
+  const typingRef = useRef(false);
 
   const streaming = streamingId !== null;
 
@@ -108,12 +110,51 @@ export function Composer({ compact = false }: { compact?: boolean }): JSX.Elemen
 
   // v1.2 打字同步呼吸：把「用户正在打字」广播给球窗，球做极轻缩放（像在听着）；
   // 停止输入约 800ms 后发 false 收回，避免球一直呼吸。
+  //
+  // fix22：这里原来有个**真 bug**——`if (!input) return undefined;` 让「输入被清空」
+  // 这条路径提前返回，于是：
+  //  ① 清空输入时不会发 typing:false（只有 clearTimeout），球窗的 typing 状态卡在 true；
+  //  ② 组件卸载（关掉实况窗）时 cleanup 只 clearTimeout，同样不发 false。
+  // 结果：老师打了几个字又删掉、或直接关窗，悬浮球就**一直呼吸到重启软件**。
+  //
+  // fix22 二次修正：把 `typing:false` 放进 cleanup 会导致**每敲一个字都先发一次 false、
+  // 再由新 effect 发一次 true**，悬浮球跟着呼吸灯一闪一闪（比原来的 bug 更让人烦躁）。
+  // 现在用 typingRef 记录「当前是否已经处于 typing 态」，只在三种时机复位：
+  //   ① 停止输入 800ms（静默超时）；
+  //   ② 输入被清空（input 变成 ''）；
+  //   ③ 组件卸载（关掉实况窗）。
   useEffect(() => {
-    if (!input) return undefined;
-    window.aibar.window.command({ cmd: 'ball-typing', typing: true });
-    const t = setTimeout(() => window.aibar.window.command({ cmd: 'ball-typing', typing: false }), 800);
+    const send = (typing: boolean) => {
+      if (typingRef.current === typing) return; // 幂等：不重复广播，避免呼吸灯闪烁
+      typingRef.current = typing;
+      window.aibar.window.command({ cmd: 'ball-typing', typing });
+    };
+    if (!input) {
+      send(false); // ② 输入被清空 → 复位
+      return undefined;
+    }
+    send(true);
+    const t = setTimeout(() => send(false), 800); // ① 静默 800ms → 复位
+    // 注意：cleanup **只清定时器，不发 false**（否则每次按键都会闪一次呼吸灯）
     return () => clearTimeout(t);
   }, [input]);
+
+  /**
+   * fix22：组件卸载时兜底复位（③）。
+   *
+   * 上面的 effect 在卸载时只 clearTimeout，不负责发 false；而如果从未输入过任何字符
+   * （input 一直是 ''），effect 一开始就 return undefined，连 cleanup 都没注册。
+   * 极端情况下（球窗此刻正好是 typing 态，比如实况窗被复用），关闭时球会一直呼吸。
+   * 这里用空依赖 effect 做卸载兜底；typingRef 保证「本来就不是 typing 态」时是空操作。
+   */
+  useEffect(
+    () => () => {
+      if (!typingRef.current) return;
+      typingRef.current = false;
+      window.aibar.window.command({ cmd: 'ball-typing', typing: false });
+    },
+    [],
+  );
 
   // 输入框自适应高度
   useEffect(() => {

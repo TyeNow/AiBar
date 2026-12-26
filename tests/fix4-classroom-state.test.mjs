@@ -179,11 +179,13 @@ test('接线：主进程点球分流按实时主动模式 + 当场检测，且�
   );
   // 分流点必须有：正在讲课（含 PPT 正在放映）→ 实验台；否则 → 实况窗
   assert.match(src, /case 'ball-tap':/);
-  assert.match(
-    src,
-    /ballTapTarget\(\{\s*active:\s*deps\.activeMode\.getState\(\)\.active,\s*demoDetected\s*\}\)/,
-    'fix12：还要带上「此刻屏幕上真的在放东西」这个现场事实',
-  );
+  // fix16：判据从 `active || demoDetected` 收紧成「认证程序 + 在上课」，
+  // 调试模式独立判断（只认程序）。四个现场事实都要传给单一真源。
+  assert.match(src, /programDetectedForTap\(\{/, '必须先按当前模式判定「认证程序」');
+  assert.match(src, /activeModeOn: s\.activeMode === true/, '总开关要传给判据');
+  assert.match(src, /debugMode: debugOn/, '调试模式要独立传给判据');
+  assert.match(src, /inClass,/, '「在上课」要传给判据');
+  assert.match(src, /programDetected,/, '「认证程序」要传给判据');
   assert.match(
     src,
     /await deps\.detector\.sampleNow\(\)/,
@@ -239,15 +241,29 @@ test('接线：实况窗显示在任务栏，且作用对象不是球', () => {
   assert.match(windows, /setSkipTaskbar\(/, '设置变更要即时生效，不能只重启才管用');
 });
 
-test('接线：实况窗点「课堂」/「设置」都收起侧栏', () => {
+test('Vbeta：实况窗删掉「课堂」chip，教学面板改从命令面板「课堂纪要」直达', () => {
   const src = read('src/renderer/components/LiveWindow.tsx');
-  const classChip = src.slice(src.indexOf('data-live-class-action="open-teaching"') - 500, src.indexOf('data-live-class-action="open-teaching"') + 300);
-  assert.match(classChip, /onCollapse\(\)/, '课堂 chip 要收侧栏');
+  assert.ok(!src.includes('data-live-class-action="open-teaching"'), '课堂 chip 必须删掉');
+  assert.doesNotMatch(src, /onClassAction|runClassAction/, 'class-action 死链路要清干净');
+  assert.match(src, /<TeachingPanel onClose=\{closePanel\} \/>/, '教学面板本体保留，需要时仍打得出');
+  assert.doesNotMatch(src, /activePanel === 'teaching'/, '教学面板不再占 activePanel 互斥位');
+
+  const store = read('src/renderer/stores/ui-store.ts');
+  assert.doesNotMatch(store, /'teaching'/, 'ui-store 不该残留 teaching 面板类型');
+
+  const logic = read('src/renderer/features/command-palette/logic.ts');
+  assert.match(logic, /id: 'class-minutes'/);
+  assert.match(logic, /label: '课堂纪要'/);
+  assert.match(logic, /课后|本节课/, '要能按「课后 / 本节课」搜到');
+  const palette = read('src/renderer/components/CommandPalette.tsx');
+  assert.match(palette, /useTeachingStore\.getState\(\)\.openPanel\('minutes'\)/, '直达课堂纪要页签');
+  assert.match(palette, /useUiStore\.getState\(\)\.closePanel\(\)/, '先收互斥浮层再开，避免叠窗');
+
   // 用真实设置按钮作锚点：文件里还有个「AI 连接状态点」也会发 show-settings，别 slice 错
   const sIdx = src.indexOf('className="live-side-settings"');
   assert.ok(sIdx > 0, '找不到侧栏设置入口');
   const settingsBtn = src.slice(sIdx, sIdx + 400);
-  assert.match(settingsBtn, /onCollapse\(\)/, '设置入口要收侧栏');
+  assert.match(settingsBtn, /onCollapse\(\)/, '设置入口仍要收侧栏');
   assert.match(settingsBtn, /show-settings/);
 });
 

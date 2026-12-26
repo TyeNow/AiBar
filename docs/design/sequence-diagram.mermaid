@@ -1,0 +1,31 @@
+sequenceDiagram
+    participant U as 用户
+    participant B as 球窗 Ball.tsx
+    participant M as 主进程 ipc/windows
+    participant S as StoreService
+    participant L as 实况窗 LiveWindow/Composer
+    participant E as AI 引擎 engine.ts
+    U->>B: Word 中选中文字，拖向球
+    B->>M: app.foregroundApp()
+    M-->>B: "Microsoft Word"（PowerShell 缓存 3s）
+    B->>B: 拖放态：56→72 虚线环 + ↓ +「松开提问」（T3）
+    Note over B: 若球为 S1b 细线，主进程先滑出变球再接住（T8）
+    U->>B: 松开（dataTransfer text/plain）
+    B->>B: 回弹 scale 1→1.08→1（300ms）
+    B->>M: window:command open-live-with-quote {text, sourceApp}
+    M->>S: 确保活跃会话（无则 createSession）
+    M->>L: show-live + aibar:composer:quote {QuoteRef}
+    L->>L: 引用卡就绪 + chips，输入框聚焦（D20 不自动发送）
+    U->>L: 点「总结」chip
+    L->>E: Router.route(text) → {academic, 0.93}（P1）
+    L->>L: 套用 T-SUMMARIZE 模板（P3）
+    L->>M: messages.append(user 消息含 quote/scene)
+    M->>S: 写 sessions.json + 广播
+    L->>M: window:command set-ball-status busy
+    M-->>B: aibar:ball:status busy → 进度环
+    L->>E: chat(P0 + P2-academic + P5 + P6-window)
+    E-->>L: 流式 chunk（16–40ms/片，2–6 字）
+    L->>M: messages.update(assistant 最终态)
+    L->>M: window:command set-ball-status idle
+    M-->>B: idle → 彗点一闪 + 球轻弹（240ms）
+    L->>L: 操作行显示：复制/重新生成/引用追问（E5）

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-accent="amber">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AiBAR · 界面原型 · 设计评审</title>
+<style>
+  :root{
+    --page-bg:#F4F4F2; --surface:#FFFFFF; --surface-2:#F7F7F5; --surface-3:#EDEDEA;
+    --text-1:#17181C; --text-2:#5C6068; --text-3:#9AA0A8;
+    --hairline:rgba(23,24,28,.08); --hairline-strong:rgba(23,24,28,.16);
+    --accent:#B9893F; --accent-2:#A6772F; --accent-wash:rgba(185,137,63,.10);
+    --danger:#C2543B; --ok:#4E7A5B;
+    --shadow-ball:0 6px 16px rgba(20,22,28,.10),0 1px 2px rgba(20,22,28,.06);
+    --shadow-win:0 24px 64px rgba(20,22,28,.16),0 2px 8px rgba(20,22,28,.08);
+    --shadow-menu:0 12px 32px rgba(20,22,28,.14);
+    --wall:linear-gradient(135deg,#E9E7E2 0%,#DDDBD4 52%,#E5E3DD 100%);
+    --sel:rgba(185,137,63,.22);
+  }
+  [data-theme="dark"]{
+    --page-bg:#101114; --surface:#1A1C21; --surface-2:#202329; --surface-3:#262A31;
+    --text-1:#F4F4F5; --text-2:#A8ADB5; --text-3:#6C727C;
+    --hairline:rgba(255,255,255,.09); --hairline-strong:rgba(255,255,255,.18);
+    --accent:#D9AC68; --accent-2:#C89B52; --accent-wash:rgba(217,172,104,.14);
+    --danger:#D06A50; --ok:#6FA37E;
+    --shadow-ball:0 6px 20px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.3);
+    --shadow-win:0 24px 64px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
+    --shadow-menu:0 12px 32px rgba(0,0,0,.5);
+    --wall:linear-gradient(135deg,#23262C 0%,#16181D 52%,#1F2228 100%);
+    --sel:rgba(217,172,104,.26);
+  }
+  [data-accent="ink"]{--accent:#3E5C8A;--accent-2:#34507A;--accent-wash:rgba(62,92,138,.10);--sel:rgba(62,92,138,.20)}
+  [data-theme="dark"][data-accent="ink"]{--accent:#7FA3D9;--accent-2:#6B93CC;--accent-wash:rgba(127,163,217,.14);--sel:rgba(127,163,217,.24)}
+  .accent-switch{display:flex;border:1px solid var(--hairline-strong);border-radius:8px;overflow:hidden}
+  .accent-switch button{border:none;background:var(--surface);color:var(--text-2);font-size:12px;padding:7px 12px;cursor:pointer;font-family:inherit}
+  .accent-switch button.on{background:var(--accent);color:#fff}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:var(--page-bg);color:var(--text-1);font-size:13px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 32px 64px}
+  header.top{display:flex;align-items:center;justify-content:space-between;padding:6px 0 22px;border-bottom:1px solid var(--hairline);margin-bottom:30px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{width:34px;height:34px;border-radius:50%;background:radial-gradient(120% 120% at 32% 26%,#2E333C 0%,#20232A 55%,#191C22 100%);border:1px solid rgba(255,255,255,.10);box-shadow:var(--shadow-ball),inset 0 1px 0 rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;position:relative}
+  .brand h1{font-size:17px;font-weight:650;letter-spacing:.01em}
+  .brand p{font-size:12px;color:var(--text-3)}
+  .toggle{cursor:pointer;border:1px solid var(--hairline-strong);background:var(--surface);color:var(--text-2);border-radius:8px;padding:7px 14px;font-size:12px;font-family:inherit}
+  .toggle:hover{color:var(--text-1);border-color:var(--accent)}
+  section{margin-bottom:44px}
+  h2{font-size:15px;font-weight:650;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  h2 .no{color:var(--accent);font-size:12px;font-weight:600;border:1px solid var(--accent);border-radius:6px;padding:1px 7px}
+  .sub{color:var(--text-3);font-size:12px;margin-bottom:18px}
+  .grid{display:grid;gap:20px}
+  .g3{grid-template-columns:1fr 1fr 1.25fr}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .card{background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:18px;box-shadow:var(--shadow-menu)}
+  .card h3{font-size:13px;font-weight:650;margin-bottom:2px}
+  .card .cap{font-size:11px;color:var(--text-3);margin-bottom:14px}
+  .anno{font-size:10px;color:var(--accent-2);background:var(--accent-wash);border:1px solid var(--accent);border-radius:5px;padding:0 5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  /* ---------- 桌面模拟 ---------- */
+  .desk{position:relative;background:var(--wall);border-radius:10px;height:300px;overflow:hidden;border:1px solid var(--hairline)}
+  .desk .fakewin{position:absolute;background:var(--surface);border:1px solid var(--hairline);border-radius:8px;box-shadow:var(--shadow-menu);opacity:.92}
+  .desk .fw-bar{height:22px;border-bottom:1px solid var(--hairline);display:flex;align-items:center;gap:5px;padding:0 8px}
+  .desk .fw-dot{width:7px;height:7px;border-radius:50%;background:var(--surface-3)}
+  .desk .fw-body{padding:10px}
+  .desk .fw-line{height:6px;border-radius:3px;background:var(--surface-3);margin-bottom:7px}
+  .seltext{background:var(--sel);border-radius:2px;padding:1px 2px}
+  /* ---------- 球 ---------- */
+  .ball{width:56px;height:56px;border-radius:50%;background:radial-gradient(120% 120% at 32% 26%,#2E333C 0%,#20232A 55%,#191C22 100%);border:1px solid rgba(255,255,255,.10);box-shadow:0 6px 16px rgba(20,22,28,.22),0 1px 2px rgba(20,22,28,.14),inset 0 1px 0 rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+  [data-theme="dark"] .ball{border-color:rgba(255,255,255,.16);box-shadow:0 6px 20px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
+  .ball .mk{color:var(--accent);font-weight:600;font-size:15px;letter-spacing:.02em}
+  .ball .dot{position:absolute;right:9px;bottom:9px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  .ball.porcelain{background:radial-gradient(120% 120% at 32% 26%,#FFFFFF 0%,#F4F2ED 60%,#E9E6DF 100%);border:1px solid var(--hairline-strong);box-shadow:var(--shadow-ball),inset 0 1px 0 rgba(255,255,255,.9)}
+  .ball.squircle{border-radius:30%}
+  .ball.drop{width:72px;height:72px;border:1.5px dashed var(--accent);background:var(--accent-wash)}
+  .ball.drop .mk{display:none}
+  .ball.drop::after{content:"↓";color:var(--accent);font-size:20px;font-weight:600}
+  .ball.think{border-color:var(--accent)}
+  .ball.think::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--accent);border-top-color:transparent;animation:spin 1.2s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .ball.err .dot{background:var(--text-3)}
+  .ball.err::after{content:"!";position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:var(--danger);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .ball-wrap{position:relative;display:inline-flex}
+  .tip{position:absolute;background:var(--surface);border:1px solid var(--hairline-strong);border-radius:6px;box-shadow:var(--shadow-menu);font-size:10px;color:var(--text-2);padding:3px 8px;white-space:nowrap}
+  .skill-pop{position:absolute;bottom:calc(100% + 10px);right:0;display:grid;grid-template-columns:repeat(2,34px);gap:6px;background:var(--surface);border:1px solid var(--hairline-strong);border-radius:10px;box-shadow:var(--shadow-menu);padding:8px}
+  .skill-pop button{width:34px;height:34px;border-radius:8px;border:1px solid var(--hairline);background:var(--surface-2);color:var(--text-2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .skill-pop button:hover{color:var(--accent);border-color:var(--accent)}
+  /* ---------- 迷你条 ---------- */
+  .minibar{width:360px;height:44px;border-radius:22px;background:var(--surface);border:1px solid var(--hairline-strong);box-shadow:var(--shadow-menu);display:flex;align-items:center;gap:10px;padding:0 5px 0 14px}
+  .minibar .mb-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;animation:breathe 3s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.55;transform:scale(.9)}50%{opacity:1;transform:scale(1.12)}}
+  .minibar .mb-input{flex:1;color:var(--text-3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .minibar .mb-send{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+  .minibar .mb-stop{width:24px;height:24px;border-radius:7px;background:var(--text-1);color:var(--surface);display:flex;align-items:center;justify-content:center;flex:none}
+  .minibar.run .mb-dot{animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+  /* ---------- 完整窗 ---------- */
+  .window{width:420px;background:var(--surface);border:1px solid var(--hairline-strong);border-radius:14px;box-shadow:var(--shadow-win);overflow:hidden;display:flex;flex-direction:column}
+  .win-bar{height:44px;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-bottom:1px solid var(--hairline);flex:none}
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--accent-2);background:var(--accent-wash);border:1px solid var(--accent);border-radius:7px;padding:2px 8px;white-space:nowrap;flex:none}
+  .badge.locked{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .win-title{flex:1;font-size:12px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .icobtn{width:26px;height:26px;border-radius:7px;border:none;background:transparent;color:var(--text-3);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  .icobtn:hover{background:var(--surface-2);color:var(--text-1)}
+  .win-body{padding:14px 14px 10px;display:flex;flex-direction:column;gap:12px;min-height:300px}
+  .msg-user{align-self:flex-end;max-width:82%;background:var(--accent-wash);border:1px solid var(--hairline);border-radius:12px;border-bottom-right-radius:4px;padding:8px 11px;font-size:12.5px}
+  .msg-ai{display:flex;gap:9px}
+  .ai-ava{width:20px;height:20px;border-radius:50%;background:radial-gradient(120% 120% at 32% 26%,#2E333C 0%,#20232A 55%,#191C22 100%);border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;flex:none;position:relative;margin-top:1px}
+  [data-theme="dark"] .ai-ava{border-color:rgba(255,255,255,.16)}
+  .ai-ava::after{content:"";position:absolute;left:-1px;bottom:-1px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+  .ai-body{flex:1;min-width:0;font-size:12.5px;color:var(--text-1)}
+  .ai-body p{margin-bottom:7px}
+  .ai-body p:last-child{margin-bottom:0}
+  .quote-card{border-left:2px solid var(--accent);background:var(--surface-2);border-radius:0 8px 8px 0;padding:7px 10px;margin-bottom:8px;font-size:11.5px;color:var(--text-2)}
+  .quote-card .qc-tag{font-size:10px;color:var(--text-3);margin-top:3px;display:flex;align-items:center;gap:5px}
+  .shot-card{border:1px solid var(--hairline);border-radius:8px;padding:6px;display:flex;gap:8px;align-items:center;margin-bottom:8px;background:var(--surface-2)}
+  .shot-card .thumb{width:52px;height:36px;border-radius:5px;background:var(--wall);border:1px solid var(--hairline);flex:none;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:9px}
+  .shot-card .sc-name{font-size:11px;color:var(--text-2)}
+  .msg-acts{display:flex;gap:12px;margin-top:6px;opacity:.75}
+  .msg-acts span{font-size:10.5px;color:var(--text-3);display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+  .msg-acts span:hover{color:var(--accent)}
+  .composer{border-top:1px solid var(--hairline);padding:10px 12px 12px;flex:none}
+  .attach-row{display:flex;gap:6px;margin-bottom:8px}
+  .attach-chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--hairline);border-radius:6px;padding:3px 7px}
+  .input-box{border:1px solid var(--hairline-strong);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text-3);background:var(--surface-2);margin-bottom:8px}
+  .composer-bar{display:flex;align-items:center;gap:6px}
+  .composer-bar .sp{flex:1;font-size:10.5px;color:var(--text-3);text-align:center}
+  .sendbtn{width:28px;height:28px;border-radius:9px;background:var(--accent);color:#fff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+  /* ---------- 历史抽屉 ---------- */
+  .drawer{position:absolute;top:0;left:0;bottom:0;width:200px;background:var(--surface);border-right:1px solid var(--hairline);padding:12px 10px;display:flex;flex-direction:column;gap:8px;z-index:5}
+  .drawer .d-search{border:1px solid var(--hairline);border-radius:8px;padding:5px 9px;font-size:11px;color:var(--text-3);background:var(--surface-2);display:flex;align-items:center;gap:6px}
+  .drawer .d-new{border:1px dashed var(--accent);color:var(--accent-2);border-radius:8px;padding:6px;font-size:11.5px;text-align:center;cursor:pointer}
+  .d-group{font-size:10px;color:var(--text-3);margin-top:4px}
+  .d-item{font-size:11.5px;color:var(--text-2);padding:6px 8px;border-radius:7px;cursor:pointer;display:flex;justify-content:space-between;gap:6px}
+  .d-item:hover,.d-item.on{background:var(--surface-2);color:var(--text-1)}
+  .d-item .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .winrel{position:relative}
+  /* ---------- 划词气泡 ---------- */
+  .sel-pop{display:inline-flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--hairline-strong);border-radius:9px;box-shadow:var(--shadow-menu);padding:5px 7px}
+  .sel-pop .sp-dot{width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:8px;font-weight:600;display:flex;align-items:center;justify-content:center;margin-right:2px}
+  .sel-pop button{border:1px solid var(--hairline);background:var(--surface-2);color:var(--text-2);font-size:11px;border-radius:6px;padding:3px 9px;cursor:pointer;font-family:inherit}
+  .sel-pop button:hover{color:var(--accent);border-color:var(--accent)}
+  .para{background:var(--surface-2);border:1px solid var(--hairline);border-radius:10px;padding:12px 14px;font-size:12px;color:var(--text-2);line-height:1.9}
+  /* ---------- 截图 ---------- */
+  .shot-stage{position:relative;background:var(--wall);border-radius:10px;height:280px;overflow:hidden;border:1px solid var(--hairline)}
+  .shot-mask{position:absolute;inset:0;background:rgba(10,10,14,.38)}
+  .shot-rect{position:absolute;left:56px;top:52px;width:230px;height:120px;border:1px solid var(--accent);background:var(--accent-wash);border-radius:2px}
+  .shot-size{position:absolute;left:56px;top:calc(52px + 120px + 6px);font-size:10px;color:#fff;background:rgba(10,10,14,.6);border-radius:4px;padding:1px 6px;font-variant-numeric:tabular-nums}
+  .shot-tools{position:absolute;left:56px;top:calc(52px + 120px + 28px);display:flex;gap:6px;background:var(--surface);border:1px solid var(--hairline-strong);border-radius:9px;box-shadow:var(--shadow-menu);padding:6px}
+  .shot-tools button{border:1px solid var(--hairline);background:var(--surface-2);color:var(--text-2);font-size:11px;border-radius:6px;padding:4px 11px;cursor:pointer;font-family:inherit}
+  .shot-tools button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .shot-tools button:hover{border-color:var(--accent)}
+  .shot-tools button.primary:hover{filter:brightness(1.06)}
+  .crosshair{position:absolute;left:180px;top:110px;color:#fff;font-size:14px;opacity:.9}
+  /* ---------- 令牌 ---------- */
+  .tokens{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .sw{border:1px solid var(--hairline);border-radius:10px;overflow:hidden}
+  .sw .c{height:44px}
+  .sw .m{padding:7px 10px;background:var(--surface)}
+  .sw .m b{display:block;font-size:11.5px;font-weight:600}
+  .sw .m span{font-size:10px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .typerow{display:flex;align-items:baseline;gap:14px;padding:9px 2px;border-bottom:1px solid var(--hairline)}
+  .typerow .sz{width:64px;color:var(--text-3);font-size:10.5px;flex:none;font-variant-numeric:tabular-nums}
+  .rrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .rbox{border:1px solid var(--hairline);background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-3)}
+  /* ---------- 流程 ---------- */
+  .flows{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .flow{border:1px solid var(--hairline);border-radius:12px;padding:14px 16px;background:var(--surface)}
+  .flow h4{font-size:12.5px;font-weight:650;margin-bottom:9px;display:flex;align-items:center;gap:7px}
+  .flow h4 .fno{font-size:10px;color:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:0 5px;font-weight:600}
+  .steps{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .step{font-size:10.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--hairline);border-radius:6px;padding:3px 8px;white-space:nowrap}
+  .arrow{color:var(--text-3);font-size:10px}
+  .footnote{font-size:11px;color:var(--text-3);border-top:1px solid var(--hairline);padding-top:16px;margin-top:8px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--text-3);margin-bottom:14px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  @media (max-width:960px){.g3,.g4,.tokens,.flows{grid-template-columns:1fr 1fr}}
+  @media (max-width:640px){.g3,.g4,.tokens,.flows{grid-template-columns:1fr}.wrap{padding:20px 16px 48px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <div class="logo"><svg width="16" height="16" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/><circle cx="9.2" cy="21.2" r="1.9" fill="var(--accent)"/></svg></div>
+    <div>
+      <h1>AiBAR · 界面原型</h1>
+      <p>Windows 桌面 AI 悬浮助手 ｜ 设计评审版 v1.0 ｜ 2026-10-16</p>
+    </div>
+  </div>
+  <div class="accent-switch" id="accentSwitch">
+    <button data-a="amber" class="on">琥珀金</button><button data-a="ink">墨蓝</button>
+  </div>
+  <button class="toggle" id="themeBtn">切换深色模式</button>
+</header>
+
+<!-- ============ 1. 三态 ============ -->
+<section>
+  <h2><span class="no">01</span>实况窗三态</h2>
+  <p class="sub">感知（球）→ 速度（条）→ 深度（窗）。静息时桌面上只有一颗球；单击球出迷你条，双击球或拖入内容出完整窗。</p>
+  <div class="grid g3">
+
+    <div class="card">
+      <h3>S1 · 球态 <span class="anno">⌀56</span></h3>
+      <p class="cap">常驻入口 · 拖放目标 · 拖到边缘磁吸后渐变为细线（360 式隐藏）；球造型见下方三选一</p>
+      <div class="desk">
+        <div class="fakewin" style="left:26px;top:26px;width:200px;height:130px">
+          <div class="fw-bar"><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span></div>
+          <div class="fw-body"><div class="fw-line" style="width:80%"></div><div class="fw-line" style="width:60%"></div><div class="fw-line" style="width:70%"></div></div>
+        </div>
+        <div class="fakewin" style="left:60px;top:170px;width:230px;height:100px">
+          <div class="fw-bar"><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span></div>
+          <div class="fw-body"><div class="fw-line" style="width:70%"></div><div class="fw-line" style="width:85%"></div></div>
+        </div>
+        <div class="ball" style="position:absolute;right:28px;top:120px"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/><circle cx="9.2" cy="21.2" r="1.9" fill="var(--accent)"/></svg></div>
+        <div class="tip" style="right:92px;top:96px">拖到边缘自动磁吸</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>S2 · 迷你条 <span class="anno">360×44</span></h3>
+      <p class="cap">快问快答 · 任务进度可见 · Esc 收回为球</p>
+      <div class="desk" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px">
+        <div class="minibar">
+          <span class="mb-dot"></span>
+          <span class="mb-input">问点什么，或拖入文字、截图…</span>
+          <span class="mb-send"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+        </div>
+        <div class="minibar run">
+          <span class="mb-dot"></span>
+          <span class="mb-input" style="color:var(--text-2)">● 正在解读截图…</span>
+          <span class="mb-stop"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span>
+        </div>
+        <p style="font-size:10.5px;color:var(--text-3)">上：静息态 ｜ 下：任务运行态（停止按钮）</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>S3 · 完整实况窗 <span class="anno">420×640</span></h3>
+      <p class="cap">深度对话 · 多模态 · 历史抽屉 · 模式徽标可手动覆盖</p>
+      <div style="display:flex;justify-content:center;padding:6px 0 2px">
+        <div class="window">
+          <div class="win-bar">
+            <span class="badge">自动 · 文献</span>
+            <span class="win-title">FeCl₂ 掺杂 ZnO 的磁性来源…</span>
+            <button class="icobtn" title="新建"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="icobtn" title="历史"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></button>
+            <button class="icobtn" title="置顶"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+            <button class="icobtn" title="设置"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+            <button class="icobtn" title="关闭"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          </div>
+          <div class="win-body">
+            <div class="msg-user">这段里公式(3)的收敛性是什么意思？</div>
+            <div class="msg-ai">
+              <div class="ai-ava"><svg width="11" height="11" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/></svg></div>
+              <div class="ai-body">
+                <div class="quote-card">
+                  ▎"…本文给出公式(3)的收敛性证明，在 α∈(0,1) 条件下…"
+                  <div class="qc-tag">来自拖拽 · Word <span class="anno">已识别：学术文献</span></div>
+                </div>
+                <p><b>结论</b>：公式(3) 保证迭代误差以 α 的速率收敛，α 越小收敛越快。</p>
+                <p>符号含义：α 为步长参数；直觉上它控制每轮修正的"折扣"。</p>
+                <div class="msg-acts"><span>⧉ 复制</span><span>↻ 重新生成</span><span>❝ 引用追问</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="composer">
+            <div class="attach-row"><span class="attach-chip"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>截图1 ×</span></div>
+            <div class="input-box">问点什么，或拖入文字、截图、文件…</div>
+            <div class="composer-bar">
+              <button class="icobtn" title="截图提问 Alt+S"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+              <button class="icobtn" title="附件"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+              <span class="sp">自动识别：文献</span>
+              <button class="sendbtn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="sub" style="margin:26px 0 14px">球造型三选一（2026-10-17 重做）——A 为默认采用，B / C 为备选；可用右上角切换器叠加「明暗 × 主色」实时比对</p>
+  <div class="grid g3">
+    <div class="card">
+      <h3>A · 曜石光环 <span class="anno">默认采用</span></h3>
+      <p class="cap">深曜石球体 + 270° 琥珀弧 + 弧尾彗点；浅色/深色壁纸上都像一颗实体宝石，压得住场</p>
+      <div class="desk" style="height:140px;display:flex;align-items:center;justify-content:center">
+        <div class="ball"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/><circle cx="9.2" cy="21.2" r="1.9" fill="var(--accent)"/></svg></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>B · 白瓷火花</h3>
+      <p class="cap">白瓷质感球 + 居中琥珀四角星标；最浅最安静，与浅色文档窗口最融合</p>
+      <div class="desk" style="height:140px;display:flex;align-items:center;justify-content:center">
+        <div class="ball porcelain"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1 L9.5 6.5 L15 8 L9.5 9.5 L8 15 L6.5 9.5 L1 8 L6.5 6.5 Z" fill="var(--accent)"/></svg></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>C · 超椭圆字标</h3>
+      <p class="cap">超椭圆（app 图标形）+ 琥珀「ai」字标；最像传统桌面图标，识别最直接</p>
+      <div class="desk" style="height:140px;display:flex;align-items:center;justify-content:center">
+        <div class="ball squircle"><span class="mk">ai</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. 交互时刻 ============ -->
+<section>
+  <h2><span class="no">02</span>关键时刻</h2>
+  <p class="sub">四个核心交互的画面定格：内容即入口，全程不切换应用。</p>
+  <div class="grid g4">
+
+    <div class="card">
+      <h3>拖拽文字 → 球</h3>
+      <p class="cap">松开即提问；释放不在球上则无动作</p>
+      <div class="desk" style="display:flex;align-items:center;justify-content:center;gap:26px">
+        <div class="para" style="width:170px;font-size:11px">本研究提出了一种<span class="seltext">基于 Transformer 的磁性来源分析方法，实验表明…</span></div>
+        <div style="color:var(--accent);font-size:16px">⇥</div>
+        <div class="ball-wrap">
+          <div class="tip" style="left:50%;transform:translateX(-50%);top:-30px">松开提问</div>
+          <div class="ball drop"><span class="mk"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>划词快捷气泡</h3>
+      <p class="cap">选中 ≥4 字符，停顿 300ms 出现；不抢焦点</p>
+      <div class="desk" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px">
+        <div class="sel-pop">
+          <span class="sp-dot">ai</span>
+          <button>解释</button><button>翻译</button><button>总结</button><button>追问</button>
+        </div>
+        <div class="para" style="width:100%">如图 2 所示，<span class="seltext">样品的矫顽力随掺杂浓度升高而增大</span>，这与之前的报道一致。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>截图提问（Alt+S）</h3>
+      <p class="cap">框选提问 + 多轮追问；工具条含「整屏」</p>
+      <div class="shot-stage">
+        <div class="fakewin" style="left:24px;top:20px;width:180px;height:120px">
+          <div class="fw-bar"><span class="fw-dot"></span><span class="fw-dot"></span><span class="fw-dot"></span></div>
+          <div class="fw-body"><div class="fw-line" style="width:75%"></div><div class="fw-line" style="width:55%"></div><div class="fw-line" style="width:65%"></div></div>
+        </div>
+        <div class="shot-mask"></div>
+        <div class="shot-rect"></div>
+        <div class="shot-size">1240 × 320</div>
+        <div class="shot-tools"><button>整屏</button><button>取消</button><button class="primary">提问</button></div>
+        <div class="crosshair">✛</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>球 · 悬停技能</h3>
+      <p class="cap">2×2 图标浮层；右键为完整文字菜单</p>
+      <div class="desk" style="display:flex;align-items:center;justify-content:center">
+        <div class="ball-wrap">
+          <div class="skill-pop">
+            <button title="截图提问"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+            <button title="新建对话"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button title="最近会话"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
+            <button title="设置"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+          </div>
+          <div class="ball"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/><circle cx="9.2" cy="21.2" r="1.9" fill="var(--accent)"/></svg></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. 球状态 & 历史抽屉 ============ -->
+<section>
+  <h2><span class="no">03</span>球状态机与会话管理</h2>
+  <p class="sub">球是桌面上的状态灯：静息 / 悬停 / 任务中 / 拖放 / 离线。历史以 240px 抽屉滑入，保持 420px 窄窗的简约感。</p>
+  <div class="grid g3">
+
+    <div class="card" style="grid-column:span 2">
+      <h3>球的五种状态</h3>
+      <p class="cap">呼吸柔光（4s 周期）· 任务进度环 · 完成轻弹 · 离线灰点 · 停靠细线呼吸</p>
+      <div style="display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;padding:8px 2px">
+        <div style="text-align:center"><div class="ball"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/><circle cx="9.2" cy="21.2" r="1.9" fill="var(--accent)"/></svg></div><p style="font-size:10.5px;color:var(--text-3);margin-top:8px">静息</p></div>
+        <div style="text-align:center"><div class="ball think"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/><circle cx="9.2" cy="21.2" r="1.9" fill="var(--accent)"/></svg></div><p style="font-size:10.5px;color:var(--text-3);margin-top:8px">任务进行中</p></div>
+        <div style="text-align:center"><div class="ball drop"><span class="mk"></span></div><p style="font-size:10.5px;color:var(--text-3);margin-top:8px">拖放目标</p></div>
+        <div style="text-align:center"><div class="ball err"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="9" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42.4 14.1" transform="rotate(115 13 13)"/><circle cx="9.2" cy="21.2" r="1.9" fill="var(--accent)"/></svg></div><p style="font-size:10.5px;color:var(--text-3);margin-top:8px">离线 / 错误</p></div>
+        <div style="text-align:center">
+          <div style="position:relative;width:84px;height:150px;background:var(--wall);border:1px solid var(--hairline);border-radius:8px;overflow:hidden">
+            <div style="position:absolute;right:0;top:50%;transform:translateY(-50%);width:4px;height:120px;border-radius:2px 0 0 2px;background:var(--accent);opacity:.55"></div>
+            <div style="position:absolute;right:8px;top:10px;font-size:9px;color:var(--text-3);white-space:nowrap">hover 滑出</div>
+          </div>
+          <p style="font-size:10.5px;color:var(--text-3);margin-top:8px">停靠线态 S1b · 120×4</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>历史抽屉</h3>
+      <p class="cap">顶栏「历史」按钮唤起 · 删除走撤销 Toast</p>
+      <div class="winrel" style="height:280px;background:var(--surface-2);border:1px solid var(--hairline);border-radius:10px;overflow:hidden">
+        <div class="drawer">
+          <div class="d-search"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>搜索会话</div>
+          <div class="d-new">＋ 新建对话</div>
+          <div class="d-group">今天</div>
+          <div class="d-item on"><span class="t">FeCl₂ 掺杂 ZnO…</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></div>
+          <div class="d-item"><span class="t">Python 报错排查</span></div>
+          <div class="d-group">昨天</div>
+          <div class="d-item"><span class="t">周报草稿</span></div>
+          <div class="d-item"><span class="t">翻译：Abstract…</span></div>
+        </div>
+        <div style="position:absolute;left:200px;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:11px">内容区（被抽屉覆盖）</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. 设计令牌 ============ -->
+<section>
+  <h2><span class="no">04</span>设计令牌</h2>
+  <p class="sub">简约高级 = 留白 + 细线 + 一个强调色。主色两版并行待定：琥珀金 #B9893F（默认）/ 墨蓝 #3E5C8A——用右上角切换器实时对比，token 结构不变。</p>
+  <div class="legend">
+    <span><i style="background:#FFFFFF;border:1px solid var(--hairline-strong)"></i>surface</span>
+    <span><i style="background:#B9893F"></i>accent 琥珀金</span>
+    <span><i style="background:rgba(185,137,63,.22)"></i>accent-wash 选中/气泡</span>
+    <span><i style="background:#C2543B"></i>danger 低饱和</span>
+  </div>
+  <div class="tokens">
+    <div class="sw"><div class="c" style="background:#FFFFFF"></div><div class="m"><b>surface · 浅色</b><span>#FFFFFF</span></div></div>
+    <div class="sw"><div class="c" style="background:#F2F2F0"></div><div class="m"><b>surface-sunken</b><span>#F2F2F0</span></div></div>
+    <div class="sw"><div class="c" style="background:#B9893F"></div><div class="m"><b>accent · 浅色</b><span>#B9893F</span></div></div>
+    <div class="sw"><div class="c" style="background:#1A1C21"></div><div class="m"><b>surface · 深色</b><span>#1A1C21</span></div></div>
+    <div class="sw"><div class="c" style="background:#17181C"></div><div class="m"><b>text-1 浅</b><span>#17181C</span></div></div>
+    <div class="sw"><div class="c" style="background:#5C6068"></div><div class="m"><b>text-2 浅</b><span>#5C6068</span></div></div>
+    <div class="sw"><div class="c" style="background:#D9AC68"></div><div class="m"><b>accent · 深色</b><span>#D9AC68</span></div></div>
+    <div class="sw"><div class="c" style="background:#3E5C8A"></div><div class="m"><b>墨蓝 · 浅色</b><span>#3E5C8A</span></div></div>
+    <div class="sw"><div class="c" style="background:#7FA3D9"></div><div class="m"><b>墨蓝 · 深色</b><span>#7FA3D9</span></div></div>
+    <div class="sw"><div class="c" style="background:#F4F4F5"></div><div class="m"><b>text-1 深</b><span>#F4F4F5</span></div></div>
+  </div>
+
+  <div class="grid g3" style="margin-top:20px">
+    <div class="card">
+      <h3>字号阶梯</h3>
+      <p class="cap">Segoe UI Variable / 雅黑 UI · 行高 1.6 · 数字 tabular-nums</p>
+      <div class="typerow"><span class="sz">28 / 空状态</span><span style="font-size:28px;font-weight:650">把文字拖进来</span></div>
+      <div class="typerow"><span class="sz">20 / 窗标题</span><span style="font-size:20px;font-weight:650">FeCl₂ 掺杂 ZnO</span></div>
+      <div class="typerow"><span class="sz">14 / 强调</span><span style="font-size:14px;font-weight:600">按结构输出结论</span></div>
+      <div class="typerow" style="border-bottom:none"><span class="sz">13 / 正文</span><span style="font-size:13px">公式(3) 保证误差以 α 的速率收敛。</span></div>
+    </div>
+    <div class="card">
+      <h3>圆角与阴影</h3>
+      <p class="cap">球 50% · 条 22 · 窗 14 · 卡 10 · 钮 8 · 气泡 12</p>
+      <div class="rrow">
+        <div class="rbox" style="width:56px;height:56px;border-radius:50%">球</div>
+        <div class="rbox" style="width:120px;height:36px;border-radius:18px">条</div>
+        <div class="rbox" style="width:90px;height:60px;border-radius:14px;box-shadow:var(--shadow-win)">窗</div>
+        <div class="rbox" style="width:80px;height:44px;border-radius:10px">卡</div>
+        <div class="rbox" style="width:64px;height:28px;border-radius:8px">钮</div>
+      </div>
+      <p style="font-size:11px;color:var(--text-3);margin-top:14px">阴影：球 0 6 16 / 窗 0 24 64 / 菜单 0 12 32；深色模式换纯黑加深。动效 120–320ms，cubic-bezier(.2,.9,.25,1)，回弹用 spring。</p>
+    </div>
+    <div class="card">
+      <h3>模式徽标（场景自适应）</h3>
+      <p class="cap">路由置信度 ≥0.6 亮起；可点击手动锁定</p>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:8px;align-items:center"><span class="badge">自动 · 文献</span><span style="font-size:11px;color:var(--text-3)">识别成功</span></div>
+        <div style="display:flex;gap:8px;align-items:center"><span class="badge">自动 · 代码</span><span style="font-size:11px;color:var(--text-3)">识别成功</span></div>
+        <div style="display:flex;gap:8px;align-items:center"><span class="badge">自动 · 通用</span><span style="font-size:11px;color:var(--text-3)">低置信度回落</span></div>
+        <div style="display:flex;gap:8px;align-items:center"><span class="badge locked">文献 · 已锁定</span><span style="font-size:11px;color:var(--text-3)">用户手动覆盖</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5. 流程 ============ -->
+<section>
+  <h2><span class="no">05</span>核心流程</h2>
+  <p class="sub">完整步骤、边界与降级见《AiBAR-UI-Design-Spec.md》第 3 节。</p>
+  <div class="flows">
+    <div class="flow"><h4><span class="fno">F1</span>拖拽文字提问</h4><div class="steps"><span class="step">选中文字拖动</span><span class="arrow">→</span><span class="step">球亮虚线环</span><span class="arrow">→</span><span class="step">松开</span><span class="arrow">→</span><span class="step">S3 + 引用卡</span><span class="arrow">→</span><span class="step">chips / 输入发送</span></div></div>
+    <div class="flow"><h4><span class="fno">F2</span>截图提问</h4><div class="steps"><span class="step">Alt+S</span><span class="arrow">→</span><span class="step">框选 / 整屏</span><span class="arrow">→</span><span class="step">「提问」</span><span class="arrow">→</span><span class="step">截图卡入附件区</span><span class="arrow">→</span><span class="step">多轮追问</span></div></div>
+    <div class="flow"><h4><span class="fno">F3</span>划词快捷</h4><div class="steps"><span class="step">选中 ≥4 字符</span><span class="arrow">→</span><span class="step">气泡 300ms 弹出</span><span class="arrow">→</span><span class="step">解释/翻译/总结</span><span class="arrow">→</span><span class="step">S2 内联回答</span><span class="arrow">→</span><span class="step">追问 → S3</span></div></div>
+    <div class="flow"><h4><span class="fno">F4</span>文本对话</h4><div class="steps"><span class="step">Alt+Space / 双击球</span><span class="arrow">→</span><span class="step">S3 输入</span><span class="arrow">→</span><span class="step">Enter 发送</span><span class="arrow">→</span><span class="step">流式 + 操作行</span></div></div>
+    <div class="flow"><h4><span class="fno">F5</span>会话管理</h4><div class="steps"><span class="step">历史抽屉</span><span class="arrow">→</span><span class="step">搜索/新建/分组</span><span class="arrow">→</span><span class="step">置顶/删除</span><span class="arrow">→</span><span class="step">撤销 Toast 5s</span></div></div>
+    <div class="flow"><h4><span class="fno">F6</span>停靠与多屏</h4><div class="steps"><span class="step">拖至边缘 24px 内</span><span class="arrow">→</span><span class="step">磁吸+阻尼回弹</span><span class="arrow">→</span><span class="step">渐变为细线</span><span class="arrow">→</span><span class="step">hover 滑出变球</span><span class="arrow">→</span><span class="step">多屏记忆</span></div></div>
+  </div>
+</section>
+
+<p class="footnote">静态原型，仅用于设计评审，不含任何工程实现 ｜ 配套文档：AiBAR-UI-Design-Spec.md（布局与交互详规）、AiBAR-AI-Prompt-Design.md（提示词成稿）</p>
+</div>
+
+<script>
+  var btn=document.getElementById('themeBtn'),root=document.documentElement;
+  btn.addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')==='dark';
+    root.setAttribute('data-theme',dark?'light':'dark');
+    btn.textContent=dark?'切换深色模式':'切换浅色模式';
+  });
+  var sw=document.getElementById('accentSwitch');
+  sw.addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    sw.querySelectorAll('button').forEach(function(x){x.classList.remove('on')});
+    b.classList.add('on');
+    root.setAttribute('data-accent',b.getAttribute('data-a'));
+  });
+</script>
+</body>
+</html>

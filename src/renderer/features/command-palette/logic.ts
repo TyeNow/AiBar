@@ -84,6 +84,13 @@ export const ROOT_COMMANDS: readonly CommandDescriptor[] = [
     keywords: ['history', '历史', '会话记录', '记录'],
   },
   {
+    /* Vbeta：实况窗「课堂」chip 删除后的可达入口。老师搜「课后 / 本节课 / 纪要」都能找到。 */
+    id: 'class-minutes',
+    label: '课堂纪要',
+    hint: '本节课板书 / 提问 / 讲解时间线',
+    keywords: ['ketangjiyao', 'jiyao', 'minutes', '课堂', '纪要', '课后', '本节课', '总结'],
+  },
+  {
     id: 'settings',
     label: '打开设置',
     keywords: ['settings', '设置', 'preferences', '偏好'],

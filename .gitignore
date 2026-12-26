@@ -2,30 +2,35 @@
 node_modules/
 dist/
 dist-electron/
-build/
+build/electron-win32-x64/
+build/electron-dist-min/
+build/wallpapers-source/
 render-output/
 
-# ===== 打包历史与安装包（体积大，走 GitHub Releases 附件） =====
+# ===== 打包历史与安装包（体积大，走 GitHub Releases） =====
 release-*/
 *.exe
 *.msi
 *.zip
+*.tar.gz
 
 # ===== 签名私钥 / 证书（公开仓库严禁入库） =====
-cert-fix3/
+cert-*/
 *.key
-*.p12
-*.pfx
 *.pem
+*.pfx
+*.p12
+*.csr
 .env
 .env.*
+!.env.example
 
 # ===== 崩溃转储 / 日志 =====
 core.*
 *.log
 git-log.txt
 
-# ===== 操作系统 / 编辑器临时文件 =====
+# ===== 系统 / 编辑器临时文件 =====
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -33,9 +38,3 @@ desktop.ini
 .idea/
 *.swp
 *~
-
-# ===== 文档（按要求只保留根 README.md） =====
-docs/
-release-reports/
-*.md
-!README.md

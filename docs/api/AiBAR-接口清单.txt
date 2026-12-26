@@ -1,0 +1,263 @@
+AiBAR 全量归档 / 接口清单（Vbeta）
+生成时间：2026-11-11T10:47:27.925332+08:00
+
+一、云端 HTTP 接口（Fastify，共 80 条）
+------------------------------------------------------------------------------
+GET     /                                              src/routes/web.js:41
+GET     /api/admin/accounts                            src/routes/admin-console.js:75
+POST    /api/admin/accounts                            src/routes/admin-console.js:80
+DELETE  /api/admin/accounts/:id                        src/routes/admin-console.js:129
+POST    /api/admin/accounts/:id/password               src/routes/admin-console.js:114
+PATCH   /api/admin/accounts/:id/status                 src/routes/admin-console.js:99
+GET     /api/admin/failures                            src/routes/failures.js:33
+GET     /api/admin/model-routes                        src/routes/admin-gateway.js:62
+POST    /api/admin/model-routes                        src/routes/admin-gateway.js:80
+DELETE  /api/admin/model-routes/:id                    src/routes/admin-gateway.js:96
+GET     /api/admin/overview                            src/routes/admin-console.js:40
+GET     /api/admin/provider-keys                       src/routes/admin-gateway.js:31
+POST    /api/admin/provider-keys                       src/routes/admin-gateway.js:42
+DELETE  /api/admin/provider-keys/:id                   src/routes/admin-gateway.js:51
+GET     /api/admin/settings                            src/routes/admin-console.js:178
+PUT     /api/admin/settings                            src/routes/admin-console.js:183
+GET     /api/admin/subject-policies                    src/routes/admin-console.js:144
+DELETE  /api/admin/subject-policies/:subject           src/routes/admin-console.js:171
+PUT     /api/admin/subject-policies/:subject           src/routes/admin-console.js:159
+GET     /api/admin/telemetry                           src/routes/fix20.js:279
+POST    /api/auth/admin-create                         src/routes/auth.js:229
+POST    /api/auth/login                                src/routes/auth.js:101
+POST    /api/auth/logout                               src/routes/auth.js:259
+GET     /api/auth/mode                                 src/routes/auth.js:91
+POST    /api/auth/password                             src/routes/auth.js:178
+POST    /api/auth/register                             src/routes/auth.js:209
+GET     /api/catalog                                   src/routes/me.js:31
+POST    /api/community/events                          src/routes/community.js:79
+POST    /api/community/lookup                          src/routes/community.js:30
+DELETE  /api/community/samples                         src/routes/community.js:74
+POST    /api/community/samples                         src/routes/community.js:58
+GET     /api/community/stats                           src/routes/community.js:94
+POST    /api/failures                                  src/routes/failures.js:14
+GET     /api/knowledge                                 src/routes/fix20.js:201
+POST    /api/knowledge                                 src/routes/fix20.js:208
+DELETE  /api/knowledge/:id                             src/routes/fix20.js:237
+GET     /api/knowledge/:id                             src/routes/fix20.js:225
+PUT     /api/knowledge/:id                             src/routes/fix20.js:231
+POST    /api/knowledge/recall                          src/routes/fix20.js:249
+GET     /api/knowledge/stats                           src/routes/fix20.js:243
+GET     /api/me                                        src/routes/auth.js:153
+GET     /api/me/cache                                  src/routes/fix20.js:120
+POST    /api/me/cache/clear                            src/routes/fix20.js:124
+GET     /api/me/key-health                             src/routes/fix20.js:67
+GET     /api/me/keys                                   src/routes/me.js:66
+POST    /api/me/keys                                   src/routes/me.js:71
+DELETE  /api/me/keys/:provider                         src/routes/me.js:81
+GET     /api/me/limit                                  src/routes/me.js:147
+PUT     /api/me/limit                                  src/routes/me.js:164
+GET     /api/me/models                                 src/routes/me.js:87
+POST    /api/me/models/:key                            src/routes/me.js:92
+PUT     /api/me/prefs                                  src/routes/me.js:110
+GET     /api/me/prices                                 src/routes/fix20.js:72
+PUT     /api/me/prices                                 src/routes/fix20.js:76
+PUT     /api/me/profile                                src/routes/me.js:103
+GET     /api/me/space                                  src/routes/me.js:34
+GET     /api/me/sync                                   src/routes/fix20.js:305
+PUT     /api/me/sync                                   src/routes/fix20.js:318
+GET     /api/me/usage                                  src/routes/me.js:125
+GET     /api/me/usage/custom                           src/routes/fix20.js:86
+GET     /api/me/usage/export                           src/routes/fix20.js:93
+GET     /api/scenes                                    src/routes/fix20.js:134
+POST    /api/scenes                                    src/routes/fix20.js:146
+DELETE  /api/scenes/:id                                src/routes/fix20.js:181
+GET     /api/scenes/:id                                src/routes/fix20.js:159
+PUT     /api/scenes/:id                                src/routes/fix20.js:165
+POST    /api/scenes/:id/remove                         src/routes/fix20.js:191
+POST    /api/scenes/:id/use                            src/routes/fix20.js:173
+GET     /api/scenes/stats                              src/routes/fix20.js:130
+POST    /api/telemetry                                 src/routes/fix20.js:261
+GET     /api/update/check                              src/routes/fix20.js:333
+GET     /api/v1/config                                 src/routes/runtime.js:23
+POST    /api/v1/generate                               src/routes/gateway.js:44
+GET     /api/v1/models                                 src/routes/gateway.js:347
+GET     /api/v1/quota                                  src/routes/gateway.js:375
+GET     /console                                       src/routes/web.js:42
+GET     /console/                                      src/routes/web.js:43
+GET     /health                                        src/server.js:35
+GET     /releases/:file                                src/routes/web.js:37
+GET     /update/:file                                  src/routes/web.js:38
+
+二、桌面端 IPC 通道（shared/types.ts，共 93 条）
+------------------------------------------------------------------------------
+INVOKE_CHANNELS    SETTINGS_GET                       aibar:settings:get
+INVOKE_CHANNELS    SETTINGS_SET                       aibar:settings:set
+INVOKE_CHANNELS    SESSIONS_LIST                      aibar:sessions:list
+INVOKE_CHANNELS    SESSION_GET                        aibar:session:get
+INVOKE_CHANNELS    SESSION_CREATE                     aibar:session:create
+INVOKE_CHANNELS    SESSION_RENAME                     aibar:session:rename
+INVOKE_CHANNELS    SESSION_REMOVE                     aibar:session:remove
+INVOKE_CHANNELS    SESSION_RESTORE                    aibar:session:restore
+INVOKE_CHANNELS    SESSION_SET_ACTIVE                 aibar:session:set-active
+INVOKE_CHANNELS    SESSION_EXPORT                     aibar:session:export
+INVOKE_CHANNELS    SESSIONS_SEARCH                    aibar:sessions:search
+INVOKE_CHANNELS    MESSAGE_APPEND                     aibar:message:append
+INVOKE_CHANNELS    MESSAGE_UPDATE                     aibar:message:update
+INVOKE_CHANNELS    ATTACHMENT_SAVE                    aibar:attachment:save
+INVOKE_CHANNELS    ATTACHMENT_DATA_URL                aibar:attachment:data-url
+INVOKE_CHANNELS    CAPTURE_SCREENSHOT                 aibar:capture:screenshot
+INVOKE_CHANNELS    APP_FOREGROUND_APP                 aibar:app:foreground-app
+INVOKE_CHANNELS    APP_QUOTE_SCREEN                   aibar:app:quote-screen
+INVOKE_CHANNELS    APP_QUIT                           aibar:app:quit
+INVOKE_CHANNELS    APP_MINIMIZE_TO_TRAY               aibar:app:minimize-to-tray
+INVOKE_CHANNELS    APP_EXPORT_BACKUP                  aibar:app:export-backup
+INVOKE_CHANNELS    APP_IMPORT_BACKUP                  aibar:app:import-backup
+INVOKE_CHANNELS    APP_DIAGNOSTICS_EXPORT             aibar:app:diagnostics-export
+INVOKE_CHANNELS    WINDOW_COMMAND                     aibar:window:command
+INVOKE_CHANNELS    AI_TEST_API                        aibar:ai:test-api
+INVOKE_CHANNELS    AI_LIST_MODELS                     aibar:ai:list-models
+INVOKE_CHANNELS    AI_CHAT                            aibar:ai:chat
+INVOKE_CHANNELS    AI_CHAT_ABORT                      aibar:ai:chat-abort
+INVOKE_CHANNELS    CLOUD_LOGIN                        aibar:cloud:login
+INVOKE_CHANNELS    CLOUD_REGISTER                     aibar:cloud:register
+INVOKE_CHANNELS    CLOUD_CONFIG                       aibar:cloud:config
+INVOKE_CHANNELS    CLOUD_STATUS                       aibar:cloud:status
+INVOKE_CHANNELS    CLOUD_LOGOUT                       aibar:cloud:logout
+INVOKE_CHANNELS    CLOUD_USAGE                        aibar:cloud:usage
+INVOKE_CHANNELS    CLOUD_SYNC                         aibar:cloud:sync
+INVOKE_CHANNELS    CLOUD_REPORT                       aibar:cloud:report
+INVOKE_CHANNELS    CLOUD_COMMUNITY_WITHDRAW           aibar:cloud:community-withdraw
+INVOKE_CHANNELS    CLOUD_SCENES                       aibar:cloud:scenes
+INVOKE_CHANNELS    LAB_OPEN_SCENE                     aibar:lab:open-scene
+INVOKE_CHANNELS    UPDATE_DOWNLOAD                    aibar:update:download
+INVOKE_CHANNELS    CLOUD_KNOWLEDGE                    aibar:cloud:knowledge
+INVOKE_CHANNELS    CLASSISLAND_STATUS                 aibar:classisland:status
+INVOKE_CHANNELS    CLASSISLAND_DETECT                 aibar:classisland:detect
+INVOKE_CHANNELS    CLASSISLAND_IMPORT_SCHEDULE        aibar:classisland:import-schedule
+INVOKE_CHANNELS    DETECTION_STATUS                   aibar:detection:status
+INVOKE_CHANNELS    ACTIVE_MODE_STATUS                 aibar:active-mode:status
+INVOKE_CHANNELS    VOICE_TRANSCRIBE                   aibar:voice:transcribe
+INVOKE_CHANNELS    APP_CONTEXT_MENU                   aibar:app:context-menu
+INVOKE_CHANNELS    APP_TOAST                          aibar:app:toast
+INVOKE_CHANNELS    SCHEDULE_GET                       aibar:schedule:get
+INVOKE_CHANNELS    SCHEDULE_SET                       aibar:schedule:set
+INVOKE_CHANNELS    BOARD_NOTIFY                       aibar:board:notify
+INVOKE_CHANNELS    BOARD_HIDE                         aibar:board:hide
+INVOKE_CHANNELS    BACKUP_LIST                        aibar:backup:list
+INVOKE_CHANNELS    BACKUP_RESTORE                     aibar:backup:restore
+INVOKE_CHANNELS    CONSENT_PENDING                    aibar:consent:pending
+INVOKE_CHANNELS    CONSENT_DECIDE                     aibar:consent:decide
+INVOKE_CHANNELS    CONSENT_CLEAR_MEMORY               aibar:consent:clear-memory
+INVOKE_CHANNELS    HIDE_RULES_PROBE                   aibar:hide-rules:probe
+INVOKE_CHANNELS    RECEIPT_LOG_OPEN                   aibar:receipt:open-log
+INVOKE_CHANNELS    LAB_GET_SPEC                       aibar:lab:get-spec
+INVOKE_CHANNELS    LAB_AI_PICK                        aibar:lab:ai-pick
+EVENT_CHANNELS     SETTINGS_CHANGED                   aibar:settings:changed
+EVENT_CHANNELS     UPDATE_PROGRESS                    aibar:update:progress
+EVENT_CHANNELS     SETTINGS_NAVIGATE                  aibar:settings:navigate
+EVENT_CHANNELS     SESSIONS_CHANGED                   aibar:sessions:changed
+EVENT_CHANNELS     SHOT_READY                         aibar:shot:ready
+EVENT_CHANNELS     COMPOSER_QUOTE                     aibar:composer:quote
+EVENT_CHANNELS     MINIBAR_ASK                        aibar:minibar:ask
+EVENT_CHANNELS     OVERLAY_BEGIN                      aibar:overlay:begin
+EVENT_CHANNELS     OVERLAY_END                        aibar:overlay:end
+EVENT_CHANNELS     BALL_STATUS                        aibar:ball:status
+EVENT_CHANNELS     BALL_DIAG                          aibar:ball:diag
+EVENT_CHANNELS     DOCK_CHANGED                       aibar:dock:changed
+EVENT_CHANNELS     BALL_TYPING                        aibar:ball:typing
+EVENT_CHANNELS     BALL_CLICK_THROUGH                 aibar:ball:click-through
+EVENT_CHANNELS     STICKY_SHOW                        aibar:sticky:show
+EVENT_CHANNELS     COMMAND_PALETTE                    aibar:command-palette:toggle
+EVENT_CHANNELS     AI_CHUNK                           aibar:ai:chunk
+EVENT_CHANNELS     AI_DONE                            aibar:ai:done
+EVENT_CHANNELS     AI_ERROR                           aibar:ai:error
+EVENT_CHANNELS     CLASSISLAND_CHANGED                aibar:classisland:changed
+EVENT_CHANNELS     DETECTION_CHANGED                  aibar:detection:changed
+EVENT_CHANNELS     ACTIVE_MODE_CHANGED                aibar:active-mode:changed
+EVENT_CHANNELS     DIAGRAM_READY                      aibar:diagram:ready
+EVENT_CHANNELS     BACKUP_STATUS                      aibar:backup:status
+EVENT_CHANNELS     TOAST_SHOW                         aibar:toast:show
+EVENT_CHANNELS     SCHEDULE_CHANGED                   aibar:schedule:changed
+EVENT_CHANNELS     BOARD_SHOW                         aibar:board:show
+EVENT_CHANNELS     CONSENT_SHOW                       aibar:consent:show
+EVENT_CHANNELS     SHORTCUTS_STATUS                   aibar:shortcuts:status
+EVENT_CHANNELS     LAB_SPEC                           aibar:lab:spec
+EVENT_CHANNELS     LAB_STOP                           aibar:lab:stop
+
+三、主进程已注册 handler（共 68 处）
+------------------------------------------------------------------------------
+handle   SETTINGS_GET                           line 2685
+handle   HIDE_RULES_PROBE                       line 2730
+handle   RECEIPT_LOG_OPEN                       line 2750
+handle   LAB_GET_SPEC                           line 2763
+handle   LAB_AI_PICK                            line 2772
+handle   CLOUD_LOGIN                            line 2779
+handle   CLOUD_REGISTER                         line 2782
+handle   CLOUD_CONFIG                           line 2788
+handle   CLOUD_STATUS                           line 2789
+handle   CLOUD_USAGE                            line 2791
+handle   CLOUD_SYNC                             line 2793
+handle   CLOUD_REPORT                           line 2798
+handle   CLOUD_COMMUNITY_WITHDRAW               line 2803
+handle   CLOUD_SCENES                           line 2808
+handle   CLOUD_KNOWLEDGE                        line 2810
+handle   UPDATE_DOWNLOAD                        line 2819
+handle   LAB_OPEN_SCENE                         line 2843
+handle   CLOUD_LOGOUT                           line 2872
+handle   SETTINGS_SET                           line 2874
+handle   SESSIONS_LIST                          line 2904
+handle   SESSION_GET                            line 2905
+handle   SESSION_CREATE                         line 2906
+handle   SESSION_RENAME                         line 2911
+handle   SESSION_REMOVE                         line 2916
+handle   SESSION_RESTORE                        line 2920
+handle   SESSION_SET_ACTIVE                     line 2925
+handle   SESSION_EXPORT                         line 2930
+handle   SESSIONS_SEARCH                        line 2970
+handle   MESSAGE_APPEND                         line 2973
+handle   MESSAGE_UPDATE                         line 2979
+handle   ATTACHMENT_SAVE                        line 2984
+handle   ATTACHMENT_DATA_URL                    line 2987
+handle   CAPTURE_SCREENSHOT                     line 2990
+handle   APP_FOREGROUND_APP                     line 2999
+handle   APP_QUIT                               line 3000
+handle   APP_MINIMIZE_TO_TRAY                   line 3001
+handle   APP_QUOTE_SCREEN                       line 3004
+handle   APP_EXPORT_BACKUP                      line 3019
+handle   APP_IMPORT_BACKUP                      line 3046
+handle   APP_DIAGNOSTICS_EXPORT                 line 3080
+handle   AI_TEST_API                            line 3113
+handle   AI_LIST_MODELS                         line 3114
+handle   AI_CHAT                                line 3115
+handle   AI_CHAT_ABORT                          line 3118
+handle   CLASSISLAND_STATUS                     line 3121
+handle   CLASSISLAND_DETECT                     line 3127
+handle   CLASSISLAND_IMPORT_SCHEDULE            line 3146
+handle   DETECTION_STATUS                       line 3183
+handle   ACTIVE_MODE_STATUS                     line 3184
+handle   VOICE_TRANSCRIBE                       line 3185
+handle   APP_CONTEXT_MENU                       line 3193
+handle   SCHEDULE_TIMELAYOUT                    line 3214
+handle   SCHEDULE_GET                           line 3254
+handle   SCHEDULE_SET                           line 3265
+handle   SUMMARY_ACTION                         line 3294
+handle   SUMMARY_RESIZE                         line 3302
+handle   BOARD_NOTIFY                           line 3308
+handle   BOARD_HIDE                             line 3329
+handle   BACKUP_LIST                            line 3338
+handle   RECYCLE_LIST                           line 3376
+handle   RECYCLE_PURGE                          line 3377
+handle   RECYCLE_PURGE_EXPIRED                  line 3381
+handle   BACKUP_RESTORE                         line 3383
+handle   APP_TOAST                              line 3423
+handle   CONSENT_PENDING                        line 3444
+handle   CONSENT_DECIDE                         line 3460
+handle   CONSENT_CLEAR_MEMORY                   line 3491
+handle   WINDOW_COMMAND                         line 3514
+
+四、preload 暴露的 API 名称
+------------------------------------------------------------------------------
+abort, action, activeMode, ai, app, append, attachments, backup, board, capture, cb, channel, chat, classisland, clearMemory, cloud, cmd, command, communityWithdraw, config, consent, create, current, dataUrl, decide, detect, detection, downloadUpdate, exportBackup, exportDiagnostics, exportMd, exportSession, foregroundApp, get, hide, hideRules, import, importBackup, importSchedule, knowledge, lab, list, listModels, login, logout, messages, minimizeToTray, notify, on, onBackupStatus, onChange, onChunk, onDone, onError, onShow, onSpec, onStop, onUpdateProgress, openReceiptLog, openScene, pending, probe, purge, purgeExpired, quit, quoteScreen, recycle, register, remove, rename, report, requestAi, resize, restore, return, saveFile, scenes, schedule, screenshot, search, sessions, set, setActive, setClickThrough, settings, showContextMenu, status, subscribe, summary, sync, testApi, timeLayout, toast, transcribe, update, usage, voice, window
+
+五、更新分发契约
+------------------------------------------------------------------------------
+primary      Gitee Release 附件
+backup       GitHub Release 附件
+fallback     自有网站 /api/releases/latest.json
+integrity    每个源下载的字节都必须匹配 latest.json 中的 sha256
